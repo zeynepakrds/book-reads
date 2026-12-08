@@ -6,6 +6,7 @@
 **Referans Kod:** `app/core/gamification/streak_engine.py`, `app/core/gamification/constants.py`  
 **Birim Testler:** `tests/test_gamification/test_streak_engine.py`  
 **Matematiksel ayrıntı:** `docs/03_mathematical_modeling.md` (Bölüm 3.3 ve 4); veritabanı: `docs/04_database_schema_contract.md`  
+**Uç durumlar:** `docs/05_edge_case_matrix.md` (yaz saati, saat dilimleri, yıl sonu, artık yıl)  
 
 ---
 
@@ -27,6 +28,7 @@ Kullanıcıların okuma alışkanlıkları gece saatlerine sarkabildiği için k
 - **Referans Saat Dilimi:** Kullanıcının kayıtlı saat dilimi (varsayılan: `Europe/Istanbul`, UTC+3). Zaman her zaman **sunucu saatinden** hesaplanır; istemci saati kullanılmaz.
 - **Gün Bitiş Toleransı:** Gün resmi olarak 00:00'da bitse de, yerel saatle 00:00 – 02:59 arasında yapılan okumalar **önceki güne ait** kabul edilir. Bu günün adı *etkin tarih* (`effective_date`) olarak anılır.
 - **Etkin tarih geriye gitmez:** Kullanıcı saat dilimini değiştirerek aynı günü iki kez kazanamaz.
+- **Yaz saati (DST):** Gece kuşu sınırı yerel **duvar saatine** göre uygulanır. Saatlerin geri alındığı gün 02:00–02:59 aralığı iki kez yaşanır; ikisi de önceki güne yazılır. Türkiye'de yaz saati uygulaması yoktur (kalıcı UTC+3).
 - *Örnek:* Cuma günü gündüz okumayıp Cumartesi gece 01:30'da 15 sayfa okuyan kullanıcının Cuma streak'i bozulmaz; sistem etkin tarihi otomatik olarak Cuma olarak hesaplar.
 
 ---
@@ -90,4 +92,5 @@ Gün bazlı toplamlar `user_daily_progress`, freeze/bozulma geçmişi `streak_ev
 | Hafta | Değişiklik |
 |---|---|
 | 1 | İlk şartname. |
+| 4 | Yaz saati ve uç saat dilimi davranışı yazıldı. Gece kuşu sınırı parametresinin (`cutoff_hour`) 0–23 dışında olması artık hata verir. |
 | 3 | Kod yolları `app/core/gamification/` olarak güncellendi. İlk okuma 10 sayfa eşiğine bağlandı. Eşiğin altındaki günün kaçırılmış gün sayıldığı yazıldı. Saat dilimi "sabit İstanbul"dan "kullanıcının kayıtlı saat dilimi"ne çevrildi. Freeze yenilenmesi etkin tarihe bağlandı. "Çoklu gün kaybı" kuralı netleştirildi (kaçırılan her gün 1 kredi, aynı haftada 2 gün kaçırılırsa seri bozulur). Çarpanın yalnızca taban XP'ye uygulandığı ve tam sayı kuralı eklendi. Alan adları sözleşmeyle eşitlendi. |
