@@ -292,10 +292,13 @@ def compute_effective_date(
         effective_date.
 
     Raises:
-        ValueError: now_utc saat dilimsizse veya saat dilimi adı geçersizse.
+        ValueError: now_utc saat dilimsizse, saat dilimi adı geçersizse veya
+            cutoff_hour 0-23 aralığında değilse.
     """
     if now_utc.tzinfo is None:
         raise ValueError("now_utc saat dilimi bilgisi içermelidir (aware datetime).")
+    if not 0 <= cutoff_hour <= 23:
+        raise ValueError("cutoff_hour 0 ile 23 arasında olmalıdır.")
     try:
         local = now_utc.astimezone(ZoneInfo(timezone_name))
     except (ZoneInfoNotFoundError, ValueError) as exc:
