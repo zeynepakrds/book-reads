@@ -6,6 +6,7 @@
 **Referans Kod:** `app/core/gamification/xp_engine.py`, `app/core/gamification/level_engine.py`, `app/core/gamification/constants.py`  
 **Birim Testler:** `tests/test_gamification/test_xp_engine.py`, `tests/test_gamification/test_level_engine.py`  
 **Matematiksel ayrıntı:** `docs/03_mathematical_modeling.md`  
+**Uç durumlar:** `docs/05_edge_case_matrix.md`  
 
 ---
 
@@ -76,7 +77,7 @@ Seviye sistemi **açık uçludur** (yapay bir üst sınır yoktur). Bu tablo yal
 ## 4. Matematiksel Doğrulama & Edge Case Senaryoları
 - **Negatif Sayfa Girişi:** Sistem `sayfa_sayisi < 0` durumunda `ValueError` fırlatır, geçersiz veri tabana işlenmez.
 - **Sıfır Sayfa Girişi:** 0 XP ve `is_target_completed: False` döner.
-- **Yuvarlama:** Tüm XP değerleri **tam sayıdır ve aşağı yuvarlanır** (örn. 101 sayfa = 100,5 XP → 100 XP). Seviye içi ilerleme yüzdesi 2 ondalık basamağa yuvarlanır (örn. 1.450 XP → %78,57).
+- **Yuvarlama:** Tüm XP değerleri **tam sayıdır ve aşağı yuvarlanır** (örn. 101 sayfa = 100,5 XP → 100 XP). Seviye içi ilerleme yüzdesi 2 ondalık basamağa **aşağı** yuvarlanır (örn. 1.450 XP → %78,57); böylece %100 yalnızca seviye atlandığında (yeni seviyenin %0'ı olarak) görünür.
 - **Çoklu Giriş:** Gün içinde parça parça sayfa ekleme durumunda `already_read_today` parametresiyle önceki kademe korunur; günlük toplam XP, oturum sayısından bağımsızdır.
 - **Günlük Üst Sınır:** Okuma kaynaklı XP (taban 200 + hedef 15 + streak bonusu en fazla 50) bir günde en fazla 265'tir.
 
@@ -87,4 +88,5 @@ Seviye sistemi **açık uçludur** (yapay bir üst sınır yoktur). Bu tablo yal
 | Hafta | Değişiklik |
 |---|---|
 | 1 | İlk şartname. |
+| 4 | İlerleme yüzdesi "2 ondalığa yuvarlanır" yerine "2 ondalığa aşağı yuvarlanır" olarak düzeltildi (uç durum matrisinde bulunan hata: Level 101+ için %100,00 görünebiliyordu). |
 | 3 | Kod yolları `app/core/gamification/` olarak güncellendi. Kitap bitirme bonusuna kitap başına 200 XP tavanı yazıldı (kodda Hafta 2'den beri uygulanıyordu). Yuvarlama kuralı kodla eşitlendi (XP aşağı yuvarlanır, yüzde 2 ondalık). Seviye tablosundaki okuma karşılığı sütunu netleştirildi. |

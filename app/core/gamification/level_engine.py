@@ -15,6 +15,8 @@ from typing import NamedTuple
 
 from .constants import LEVEL_XP_BASE
 
+PERCENT_SCALE = 10_000  # yüzde x100: 2 ondalık basamak için tam sayı ölçeği
+
 
 class LevelProgress(NamedTuple):
     """Bir toplam XP değerine karşılık gelen seviye durumu."""
@@ -22,7 +24,7 @@ class LevelProgress(NamedTuple):
     level: int                  # mevcut seviye (>= 1)
     next_level_threshold: int   # bir sonraki seviyeye ulaşmak için gereken toplam XP
     xp_to_next_level: int       # bir sonraki seviyeye kalan XP
-    progress_pct: float         # mevcut seviye içindeki ilerleme yüzdesi [0, 100)
+    progress_pct: float         # seviye içi ilerleme yüzdesi, 2 ondalığa aşağı yuvarlı [0,00 - 99,99]
 
 
 def level_threshold(level: int) -> int:
@@ -72,6 +74,8 @@ def calculate_level(total_xp: int) -> LevelProgress:
     Returns:
         LevelProgress(level, next_level_threshold, xp_to_next_level, progress_pct).
         Dört elemanlı demet gibi açılabilir: `level, nxt, needed, pct = calculate_level(xp)`.
+        `progress_pct` 2 ondalığa AŞAĞI yuvarlanır; böylece %100 yalnızca seviye
+        atlandığında (yeni seviyenin %0'ı olarak) görünür.
 
     Raises:
         ValueError: total_xp negatifse.
@@ -81,7 +85,7 @@ def calculate_level(total_xp: int) -> LevelProgress:
     level = math.isqrt(total_xp // LEVEL_XP_BASE) + 1
     base = level_threshold(level)
     nxt = level_threshold(level + 1)
-    progress = round(100 * (total_xp - base) / (nxt - base), 2)
+    progress = (PERCENT_SCALE * (total_xp - base) // (nxt - base)) / 100
     return LevelProgress(level, nxt, nxt - total_xp, progress)
 
 

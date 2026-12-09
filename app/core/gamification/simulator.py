@@ -445,5 +445,5 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         print(format_reference_table(ref, h, args.markdown))
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

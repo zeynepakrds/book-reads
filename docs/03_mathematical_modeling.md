@@ -6,6 +6,7 @@
 **Referans kod:** `app/core/gamification/` (`xp_engine.py`, `streak_engine.py`, `level_engine.py`, `constants.py`, `simulator.py`)  
 **Testler:** `tests/test_gamification/` (çalıştırma: `python3 -m pytest tests/ -v`)  
 **Ham çıktılar:** `docs/simulation_results.txt`  
+**Uç durumlar:** `docs/05_edge_case_matrix.md`  
 
 ---
 
