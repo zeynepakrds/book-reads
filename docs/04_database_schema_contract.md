@@ -4,7 +4,7 @@
 **Muhatap:** Veritabanı ve Backend ekipleri (PostgreSQL / FastAPI)  
 **Tarih:** Hafta 2  
 **Durum:** İncelemeye Hazır (Taslak) — Veritabanı ve Backend ekiplerinin onayını bekliyor  
-**Referans kod:** `src/gamification/xp_engine.py`, `src/gamification/streak.py`  
+**Referans kod:** `app/core/gamification/` (`xp_engine.py`, `streak_engine.py`, `level_engine.py`)  
 **Kuralların matematiksel tanımı:** `docs/03_mathematical_modeling.md`
 
 ---
@@ -13,7 +13,7 @@
 
 Bu sözleşme, Matematik ekibinin tasarladığı XP, seviye, streak ve freeze kurallarının PostgreSQL'de nasıl saklanacağını ve FastAPI üzerinden nasıl sunulacağını belirler.
 
-**Temel ilke:** Kural hesapları backend'de yeniden yazılmaz. Backend, `gamification` paketindeki aynı fonksiyonları çağırır (`calculate_reading_xp`, `calculate_book_completion_xp`, `calculate_level`, `process_day`, `settle_until`). Böylece simülatörde test edilen davranış ile üretimdeki davranış aynı kodla çalışır.
+**Temel ilke:** Kural hesapları backend'de yeniden yazılmaz. Backend, `app.core.gamification` paketindeki aynı fonksiyonları çağırır (`calculate_reading_xp`, `calculate_book_completion_xp`, `calculate_level`, `did_level_up`, `update_streak`, `settle_until`, `compute_effective_date`). Böylece simülatörde test edilen davranış ile üretimdeki davranış aynı kodla çalışır.
 
 ---
 
@@ -42,7 +42,7 @@ CREATE TABLE user_gamification (
     level_progress_pct NUMERIC(5, 2) NOT NULL DEFAULT 0.00
         CHECK (level_progress_pct >= 0 AND level_progress_pct <= 100),
 
-    -- Streak / freeze durumu (streak.py::StreakState ile birebir)
+    -- Streak / freeze durumu (streak_engine.StreakState ile birebir)
     current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
     longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
     freeze_credits INTEGER NOT NULL DEFAULT 1 CHECK (freeze_credits BETWEEN 0 AND 1),
@@ -142,7 +142,7 @@ Kayıt, `INSERT ... ON CONFLICT DO NOTHING` ile yapılır; **yalnızca satır ge
 
 1. İstemci saati **kullanılmaz**. Sunucu `datetime.now(timezone.utc)` alır.
 2. UTC zamanı, `user_gamification.timezone` ile kullanıcının yerel saatine çevrilir.
-3. **Gece kuşu kuralı:** Yerel saat 00:00–02:59 ise `effective_date = yerel_tarih - 1 gün`, aksi halde `yerel_tarih`.
+3. **Gece kuşu kuralı:** Yerel saat 00:00–02:59 ise `effective_date = yerel_tarih - 1 gün`, aksi halde `yerel_tarih`. (Uygulama: `compute_effective_date`.)
 4. `effective_date` geri gitmez: `effective_date = max(hesaplanan, kullanıcının_son_effective_date'i)` (saat dilimi değişikliğiyle gün kazanılmasını önler).
 5. **Hafta sınırı:** Freeze haftası **effective_date**'in Pazartesi günüyle başlar. Pazartesi 01:30'daki bir okuma Pazar günü sayılır ve yeni haftanın freeze kredisine dokunmaz. Yenileme, `process_day` Pazartesi gününü işlerken olur (`freeze_credits = 1`, birikmez).
 6. `timezone` yalnızca IANA listesindeki değerleri kabul eder ve en fazla 30 günde bir değiştirilebilir.
@@ -220,7 +220,12 @@ Kayıt, `INSERT ... ON CONFLICT DO NOTHING` ile yapılır; **yalnızca satır ge
 ## 5. Backend İş Akışı (tek transaction)
 
 ```python
-# 1. Zaman
+from app.core.gamification import (
+    StreakState, calculate_book_completion_xp, calculate_level, calculate_reading_xp,
+    compute_effective_date, did_level_up, settle_until, update_streak,
+)
+
+# 1. Zaman (sunucu saati; kullanıcının kayıtlı saat dilimi)
 effective_date = compute_effective_date(now_utc, user.timezone, last_effective_date)
 
 # 2. Kilitle (eşzamanlı isteklerde çifte XP'yi önler)
@@ -228,15 +233,14 @@ effective_date = compute_effective_date(now_utc, user.timezone, last_effective_d
 state = StreakState(user.current_streak, user.longest_streak,
                     user.freeze_credits, user.streak_settled_through)
 
-# 3. Kaçırılan günleri sırayla işle (simülatörle birebir aynı kural)
-state, outcomes = settle_until(state, effective_date, freeze_per_week=1)
-#    outcomes -> streak_events ('freeze' / 'break') satırları
+# 3. Günün ilk isteğinde "bugünden önceki streak"i belirle (kaçırılan günler işlenmiş halde)
+settled, _ = settle_until(state, effective_date)
 
 # 4. Günlük ilerleme satırını al / oluştur (günün ilk isteğinde snapshot'ları sabitle)
 progress = get_or_create_daily_progress(
     user_id, effective_date,
     daily_target_snapshot=user.daily_target_pages,
-    streak_before=state.current_streak,
+    streak_before=settled.current_streak,
 )
 
 # 5. Okuma XP'si
@@ -247,12 +251,14 @@ xp = calculate_reading_xp(
     streak_before=progress.streak_before,
 )
 
-# 6. Bugün ilk kez 10 sayfaya ulaşıldıysa streak'i işle
-new_total = progress.pages_total + req.pages_read
-if new_total >= MIN_PAGES_FOR_STREAK and not progress.qualified:
-    state = process_day(state, effective_date, True).state
-    progress.qualified = True
-    is_streak_extended = True
+# 6. Streak: kaçırılan günleri işler, bugün yeterliyse (toplam >= 10) streak'i bir kez artırır
+new_total_pages = progress.pages_total + req.pages_read
+update = update_streak(state, effective_date, new_total_pages)
+#    update.state              -> user_gamification streak alanları
+#    update.is_extended        -> reading_logs.is_streak_extended
+#    update.freeze_days        -> streak_events ('freeze'); update.reset_days -> streak_events ('break')
+#    update.freeze_credits_available -> yanıttaki remaining_freeze_credits
+progress.qualified = progress.qualified or update.is_extended
 
 # 7. Kitap bitti mi? (sunucu kataloğundaki sayfa sayısıyla)
 #    SUM(pages_read) + req.pages_read == book.pages  ise:
@@ -262,7 +268,8 @@ if new_total >= MIN_PAGES_FOR_STREAK and not progress.qualified:
 # 8. Toplamlar, seviye ve kayıtlar
 total_earned = xp["reading_total_xp"] + book_completion_xp
 new_total_xp = user.total_xp + total_earned
-level, next_threshold, needed, pct = calculate_level(new_total_xp)
+level = calculate_level(new_total_xp)           # LevelProgress(level, next_level_threshold, xp_to_next_level, progress_pct)
+leveled_up = did_level_up(user.total_xp, new_total_xp)
 #    reading_logs, user_daily_progress, user_gamification güncellenir (aynı transaction)
 ```
 
@@ -287,4 +294,4 @@ Tüm XP değerleri tam sayıdır ve **aşağı yuvarlanır**. Float, `round()` v
 * Quiz uç noktası bu sözleşmenin dışındadır; yalnızca tablo ve "ilk deneme" kuralı tanımlıdır.
 * Bot/otomasyon koruması için istek hızı sınırlaması (rate limiting) Backend ekibiyle belirlenmelidir; günlük 200 XP tavanı tek başına yeterli koruma sayılmamalıdır.
 * Liderlik tablosu sıralama kuralları (eşitlik bozma) belirlenmemiştir.
-* Seviye unvanları UI ekibinin kararıdır; XP/seviye formülünü etkilemez.
+* Seviye unvanları `docs/01_xp_and_levels.md` Bölüm 3.2'de tanımlıdır (Level 1–10). API yalnızca sayısal seviyeyi döner; unvan eşlemesi istemcide yapılır. Level 11 ve üstü için unvan tanımsızdır (karar bekliyor).
