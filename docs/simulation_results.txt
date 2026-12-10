@@ -1,7 +1,7 @@
 BookReads — Simülasyon Sonuçları
 Üretim komutları (repo kökünden):
-  PYTHONPATH=src python3 -m gamification.simulator --all --runs 1000 --seed 42
-  PYTHONPATH=src python3 -m gamification.simulator --all --runs 1000 --seed 42 --min-pages 5
+  python3 -m app.core.gamification.simulator --all --runs 1000 --seed 42
+  python3 -m app.core.gamification.simulator --all --runs 1000 --seed 42 --min-pages 5
 
 ================ BÖLÜM A: Ana senaryo (streak eşiği = 10 sayfa) ================
 # Parametreler: seed=42, runs=1000, min_pages=10, freeze_per_week=1, horizons=[30, 60, 90]

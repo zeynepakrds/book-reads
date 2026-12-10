@@ -1,0 +1,72 @@
+"""
+BookReads Gamification — Saf Python Çekirdek Motoru
+
+Web çatılarından (FastAPI) ve veritabanından bağımsızdır; yalnızca standart
+kütüphaneyi kullanır. Backend bu paketi doğrudan çağırır:
+
+    from app.core.gamification import calculate_reading_xp, update_streak, calculate_level
+
+Modüller:
+    constants      oyun ekonomisi sabitleri (7. haftada YAML'a taşınacak)
+    xp_engine      okuma / kitap / quiz XP hesapları
+    streak_engine  streak, freeze ve gün sınırı (effective_date) kuralları
+    level_engine   XP -> seviye, ilerleme yüzdesi, seviye atlama
+    simulator      kullanıcı davranış simülatörü ve Monte Carlo analizi
+"""
+from .level_engine import (
+    LevelProgress,
+    calculate_level,
+    did_level_up,
+    level_threshold,
+    levels_gained,
+    marginal_level_cost,
+)
+from .streak_engine import (
+    DayOutcome,
+    StreakAction,
+    StreakState,
+    StreakUpdate,
+    available_freeze_credits,
+    compute_effective_date,
+    process_day,
+    settle_until,
+    streak_percent,
+    update_streak,
+)
+from .xp_engine import (
+    ReadingXP,
+    calculate_book_completion_xp,
+    calculate_quiz_xp,
+    calculate_reading_xp,
+    cumulative_base_xp_x10,
+    daily_base_xp,
+    daily_streak_bonus,
+    daily_target_bonus,
+)
+
+__all__ = [
+    "DayOutcome",
+    "LevelProgress",
+    "ReadingXP",
+    "StreakAction",
+    "StreakState",
+    "StreakUpdate",
+    "available_freeze_credits",
+    "calculate_book_completion_xp",
+    "calculate_level",
+    "calculate_quiz_xp",
+    "calculate_reading_xp",
+    "compute_effective_date",
+    "cumulative_base_xp_x10",
+    "daily_base_xp",
+    "daily_streak_bonus",
+    "daily_target_bonus",
+    "did_level_up",
+    "level_threshold",
+    "levels_gained",
+    "marginal_level_cost",
+    "process_day",
+    "settle_until",
+    "streak_percent",
+    "update_streak",
+]

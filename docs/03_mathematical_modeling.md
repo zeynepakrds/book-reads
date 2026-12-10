@@ -3,9 +3,10 @@
 **Sorumlu:** Matematik Ekibi (Algoritma ve Modelleme)  
 **Tarih:** Hafta 2  
 **Durum:** İncelemeye Hazır (Taslak)  
-**Referans kod:** `src/gamification/xp_engine.py`, `src/gamification/streak.py`, `src/gamification/simulator.py`  
-**Testler:** `tests/test_xp_engine.py`, `tests/test_streak.py`, `tests/test_simulator.py` (çalıştırma: `python3 -m pytest tests/ -v`)  
+**Referans kod:** `app/core/gamification/` (`xp_engine.py`, `streak_engine.py`, `level_engine.py`, `constants.py`, `simulator.py`)  
+**Testler:** `tests/test_gamification/` (çalıştırma: `python3 -m pytest tests/ -v`)  
 **Ham çıktılar:** `docs/simulation_results.txt`  
+**Uç durumlar:** `docs/05_edge_case_matrix.md`  
 
 ---
 
@@ -61,7 +62,7 @@ Aşağıdaki süreler, Bölüm 5'teki 90 günlük Monte Carlo ortalamalarından 
 | Level 9 → 10 | 1.700 | ~117 gün | ~42 gün | ~18 gün |
 | Level 10 → 11 | 1.900 | ~131 gün | ~47 gün | ~21 gün |
 
-Seviye unvanları (isimlendirme) UI ekibinin kararıdır ve bu rapordaki formülleri etkilemez.
+Seviye unvanları `docs/01_xp_and_levels.md` Bölüm 3.2'deki tabloda (Level 1–10) tanımlıdır ve bu rapordaki formülleri etkilemez.
 
 ---
 
@@ -100,7 +101,7 @@ $$\Delta X = X(a + r) - X(a)$$
 * **Bölünmeden bağımsızlık:** Oturum payları toplanınca ardışık terimler birbirini götürür (teleskopik toplam). Dolayısıyla günlük toplam XP, sayfaların kaç oturuma bölündüğünden bağımsızdır: $\sum \Delta X = X(\text{toplam}) - X(0) = X(\text{toplam})$.
 * **Negatif pay olmaz:** $B$ ve $T$ azalmayan fonksiyonlardır; $p(n(s))$ de $s$ ile azalmaz. Azalmayan ve negatif olmayan iki fonksiyonun çarpımının tam kısmı da azalmayan olduğundan $S$ ve dolayısıyla $X$ azalmaz.
 
-Bu özellik `tests/test_xp_engine.py` içinde, çok sayıda oturum bölünmesi için ($n_0$ ve hedef değerleriyle birlikte) doğrulanır. Böylece "1 sayfa × 35 oturum" ile "tek seferde 35 sayfa" aynı XP'yi verir.
+Bu özellik `tests/test_gamification/test_xp_engine.py` içinde, çok sayıda oturum bölünmesi için ($n_0$ ve hedef değerleriyle birlikte) doğrulanır. Böylece "1 sayfa × 35 oturum" ile "tek seferde 35 sayfa" aynı XP'yi verir.
 
 ### 3.5. Kitap ve Quiz
 
@@ -124,10 +125,11 @@ Bir gün, o günün toplam sayfası **en az 10** ise *nitelikli*dir.
 | Nitelikli | streak +1 | streak +1 | streak +1 |
 | Nitelikli değil (hiç okunmadı veya < 10 sayfa) | 1 freeze harcanır, streak **korunur** (artmaz) | streak **0'a düşer** | değişiklik yok (freeze harcanmaz) |
 
+* **Eylemler:** Motor her günün sonucunu dört eylemden biri olarak döner (`StreakAction`): **Arttır** (nitelikli gün), **Koru** (değişiklik yok), **Dondur** (freeze harcandı, seri korundu), **Sıfırla** (seri 0'a düştü).
 * Her takvim haftasının **Pazartesi** günü freeze kredisi 1'e **setlenir** (birikmez).
 * En uzun streak rekoru sıfırlanmada silinmez.
-* **Backend eşdeğerliği:** Backend günleri tek tek işlemez; kullanıcı döndüğünde `settle_until` fonksiyonu kaçırılan günleri sırayla, simülatördeki aynı kuralla işler. `tests/test_streak.py`, rastgele gün dizileri için "tembel yeniden oynatma = her günü işleme" eşitliğini doğrular.
-* **Gece kuşu ve hafta sınırı:** Yerel saat 00:00–02:59 okumaları bir önceki güne yazılır; freeze haftası da bu *effective_date*'e göre başlar (ayrıntı: `docs/04_database_schema_contract.md`).
+* **Backend eşdeğerliği:** Backend günleri tek tek işlemez; kullanıcı döndüğünde `settle_until` fonksiyonu kaçırılan günleri sırayla, simülatördeki aynı kuralla işler. `tests/test_gamification/test_streak_engine.py`, rastgele gün dizileri için "tembel yeniden oynatma = her günü işleme" eşitliğini doğrular.
+* **Gece kuşu ve hafta sınırı:** Yerel saat 00:00–02:59 okumaları bir önceki güne yazılır; freeze haftası da bu *effective_date*'e göre başlar (`compute_effective_date` fonksiyonu; ayrıntı: `docs/04_database_schema_contract.md`).
 
 ---
 
@@ -215,8 +217,8 @@ Tek bir tohumla (seed 42) alınan deterministik referans koşusu (hata ayıklama
 Repo kökünden, tüm sayıları üretir:
 
 ```bash
-PYTHONPATH=src python3 -m gamification.simulator --all --runs 1000 --seed 42
-PYTHONPATH=src python3 -m gamification.simulator --all --runs 1000 --seed 42 --markdown   # rapor tabloları
+python3 -m app.core.gamification.simulator --all --runs 1000 --seed 42
+python3 -m app.core.gamification.simulator --all --runs 1000 --seed 42 --markdown   # rapor tabloları
 ```
 
 Ham çıktılar `docs/simulation_results.txt` dosyasındadır.
@@ -278,4 +280,4 @@ Casual okur 90 günde ortalama 2,8 kitap bitirir (yaklaşık ayda 1 kitap, 200 s
 2. Simülatör günde **tek oturum** üretir; çoklu oturum davranışı birim testlerle (Bölüm 3.4) doğrulanmıştır ama simülasyonda yoktur.
 3. Saat dilimi, gece kuşu toleransı ve gün sınırları simülatörde modellenmez; yalnızca sözleşmede ve backend akışında tanımlıdır.
 4. Günlük XP tam sayıya **aşağı yuvarlanır**; bu nedenle 101. sayfanın getirdiği 0,5 XP, o gün başka sayfa gelmedikçe görünmez. Bu bilinçli bir sadelik tercihidir.
-5. Seviye unvanları ve liderlik tablosu kuralları bu çalışmanın kapsamı dışındadır.
+5. Şartname (`docs/01_xp_and_levels.md`) yalnızca Level 1–10 için unvan tanımlar; Level 11 ve üstü için unvan **tanımsızdır** (ekip kararı bekliyor). Liderlik tablosu kuralları bu çalışmanın kapsamı dışındadır.
