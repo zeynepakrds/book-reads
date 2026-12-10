@@ -1,6 +1,6 @@
 # BookReads Gamification Şartnamesi — Bölüm 1: XP, Seviyeler ve Anti-Spam
 
-**Sorumlu:** Matematik Ekibi (XP & Level Tasarımı)  
+**Sorumlu:** Matematik Ekibi (XP & Level Tasarımı)    
 **Tarih:** Hafta 1 (son güncelleme: Hafta 3)  
 **Durum:** Kodlandı ve Test Edildi  
 **Referans Kod:** `app/core/gamification/xp_engine.py`, `app/core/gamification/level_engine.py`, `app/core/gamification/constants.py`  
