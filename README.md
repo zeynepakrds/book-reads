@@ -2,6 +2,8 @@
 
 # BookReads 📚
 
+![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
+
 BookReads is a Goodreads-inspired reading tracker with gamification features.
 
 This project is being developed by a team of seven students as part of the AI-Based Development course.
@@ -49,6 +51,8 @@ The final platform and architecture will be decided by the team.
 ## Development Status
 
 The project is currently in its planning and initial setup phase.
+
+The web application lives in the [`web/`](web/) folder (Next.js). Run `npm install` and `npm run dev` **inside `web/`**; see [web/README.md](web/README.md).
 
 Architecture decisions, installation instructions, test results, and screenshots will be added as the project evolves.
 
