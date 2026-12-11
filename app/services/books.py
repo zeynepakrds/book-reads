@@ -160,16 +160,20 @@ def search(
     *,
     source: SearchSource,
     limit: int,
+    google_allowed: bool = True,
 ) -> dict[str, Any]:
     """Yerel katalogda ve istenirse Google Books'ta arar.
 
     Google hatası yerel sonuçları engellemez: ``google_status`` durumu bildirir.
+    ``google_allowed=False`` ise (hız sınırı) Google'a gidilmez: ``rate_limited``.
     """
     local = search_local(session, query, limit=limit) if source in ("local", "all") else []
     google_hits: list[dict[str, Any]] = []
     status = "skipped"
     if source in ("google", "all"):
-        if google is None:
+        if not google_allowed:
+            status = "rate_limited"
+        elif google is None:
             status = "unavailable"
         else:
             try:

@@ -213,7 +213,7 @@ class GoogleSearchHit(BaseModel):
     catalog_id: uuid.UUID | None
 
 
-GoogleStatus = Literal["ok", "skipped", "unavailable", "quota_exceeded"]
+GoogleStatus = Literal["ok", "skipped", "unavailable", "quota_exceeded", "rate_limited"]
 
 
 class SearchResponse(BaseModel):

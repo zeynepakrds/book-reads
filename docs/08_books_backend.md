@@ -17,7 +17,7 @@
 | HTTP | `app/api/`, `app/main.py` | FastAPI uçları, hata gövdeleri, yönetici doğrulaması. |
 | Taşıma | `app/scripts/seed_books.py`, `app/db/seed/books.json` | Web'deki 8 kitabı slug'ları korunarak aktarır. |
 | Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
-| Testler | `tests/test_books/` | 184 test. Google'a gerçek istek atılmaz. |
+| Testler | `tests/test_books/` | 204 test. Google'a gerçek istek atılmaz. |
 | CI | `.github/workflows/books-api-ci.yml` | Ruff, SQLite (Python 3.10/3.12/3.13) ve PostgreSQL 16. |
 
 Gamification kodu (`app/core/gamification/`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
@@ -57,6 +57,9 @@ TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest tests/test_books  # 
 | `GOOGLE_BOOKS_API_KEY` | Önerilir | Yoksa anahtarsız ortak kota kullanılır (sık sık 429 verir) |
 | `BOOKS_ADMIN_TOKEN` | Yönetici uçları için | Boşsa yönetici uçları kapalıdır (403) |
 | `CORS_ORIGINS` | Hayır | Tarayıcı doğrudan çağıracaksa, ör. `http://localhost:3000` |
+| `GOOGLE_SEARCH_PER_MINUTE` | Hayır | İstemci IP'si başına dakikalık Google arama sınırı (varsayılan 10, `0` kapatır) |
+| `GOOGLE_SEARCH_GLOBAL_PER_MINUTE` | Hayır | Tüm istemciler için toplam dakikalık sınır (varsayılan 60, `0` kapatır) |
+| `TRUSTED_PROXIES` | Next.js sunucudan çağırıyorsa evet | `X-Forwarded-For` başlığına güvenilecek adresler/ağlar (varsayılan `127.0.0.1,::1`) |
 
 Gizli değerler yalnızca ortam değişkenindedir. Repoya, loglara ve hata mesajlarına yazılmaz.
 
@@ -78,6 +81,10 @@ Tüm ayrıntılar: `docs/06` Bölüm 3 ve çalışan sunucuda `/docs` (OpenAPI).
 | GET | `/health` | — | Sağlık ve veritabanı durumu |
 
 Yönetici istekleri `Authorization: Bearer <BOOKS_ADMIN_TOKEN>` başlığını taşır.
+
+**Arama hız sınırı:** Google'a giden aramalar (`source=google` veya `all`) sınırlıdır. Sınır aşılınca yanıt yine 200'dür: yerel sonuçlar gelir, `google` boştur, `google_status` `rate_limited` olur ve `Retry-After` başlığı kaç saniye beklemek gerektiğini söyler. Yerel aramalar ve yönetici anahtarıyla gelen istekler sınırlanmaz.
+
+Next.js sunucusu API'yi kendi adına çağırıyorsa, her kullanıcı aynı IP'den geliyormuş gibi görünür. Bunu önlemek için Next.js kullanıcının IP'sini `X-Forwarded-For` başlığında göndermeli ve Next.js sunucusunun adresi `TRUSTED_PROXIES`'e eklenmelidir. Güvenilir olmayan bir kaynaktan gelen `X-Forwarded-For` başlığı yok sayılır; böylece sahte başlıkla sınır atlatılamaz. Sınır sayaçları bellekte tutulur. Birden çok sunucu süreci çalışırsa her süreç kendi sayacını tutar; o durumda paylaşılan bir depo (Redis vb.) gerekir.
 
 Hata gövdesi her uçta aynıdır:
 
@@ -183,6 +190,6 @@ python -m app.scripts.match_google --apply --approve sefiller=GOOGLE_ID   # beli
 1. **Yönetici yetkisi:** Ortak oturum, JWT ya da servis anahtarı? (`users` tablosuyla birlikte)
 2. **Kitap silme:** Silme ucu bilinçli olarak yok. "Yayından kaldırma" (`is_published`) kararı bekleniyor.
 3. **Eksik içerikli kitaplar:** Google'dan gelen, kategorisi ya da özeti olmayan kitaplar web'de gösterilsin mi?
-4. **Arama hız sınırı:** `source=google` için istek sınırı henüz yok.
+4. **Arama hız sınırı:** Uygulandı (istemci başına 10, toplam 60 istek/dakika). Değerlerin uygunluğu ekip incelemesine açık.
 5. **Google eşleştirmesi:** Betik hazır (Bölüm 4.3). 8 başlangıç kitabı için gerçek çalıştırma API anahtarı gelince yapılacak; belirsiz eşleşmeler yönetici onayı bekleyecek.
 6. **Google Books kullanım koşulları:** Atıf gereksinimi kontrol edilecek.

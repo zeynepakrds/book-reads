@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BOOKS_PATHS: app/core/books app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books
+  BOOKS_PATHS: app/core/books app/core/rate_limit.py app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books
 
 jobs:
   lint:
@@ -66,7 +66,7 @@ jobs:
         run: >
           python -m pytest tests/test_books -ra
           -W ignore::DeprecationWarning
-          --cov=app.core.books --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
+          --cov=app.core.books --cov=app.core.rate_limit --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
           --cov-report=term-missing
           --cov-fail-under=90
 
