@@ -320,7 +320,7 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 
 ## 8. Açık Konular
 
-1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Şu an yönetici oturumu Next.js uygulamasında. FastAPI tarafında nasıl doğrulanacağı (ortak oturum, servis anahtarı veya JWT) `users` tablosuyla birlikte belirlenecek. Karar verilene kadar geçici olarak bir servis anahtarı kullanılır (`Authorization: Bearer <BOOKS_ADMIN_TOKEN>`, bkz. `docs/08`).
+1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Uygulandı: yönetici oturumu (`POST /api/v1/admin/login`, `users.role = 'admin'`) ya da sunucular arası işler için servis anahtarı (`BOOKS_ADMIN_TOKEN`). Ayrıntılar `docs/10`.
 2. **Kitap silme:** Web panelinde kitap silinince soruları ve yorumları da siliniyor. Gamification kayıtları (`user_completed_books`) varken silme yerine "yayından kaldırma" (`is_published`) önerilir. Karar bekliyor.
 3. **Web ile API'nin bağlanması:** Next.js uygulamasının veriyi bu API'den çekmeye ne zaman geçeceği web ekibiyle planlanacak.
 4. **Hız sınırı:** Google'a giden aramalar (`source=google|all`) istemci IP'si başına dakikada 10, tüm istemciler için toplam dakikada 60 ile sınırlıdır (ortam değişkenleriyle değiştirilebilir, bkz. `docs/08`). Sınır aşılınca yerel sonuçlar yine döner. Değerler ekip incelemesine açıktır.

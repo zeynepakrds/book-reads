@@ -17,7 +17,8 @@
 | HTTP | `app/api/`, `app/main.py` | FastAPI uçları, hata gövdeleri, yönetici doğrulaması. |
 | Taşıma | `app/scripts/seed_books.py`, `app/db/seed/books.json` | Web'deki 8 kitabı slug'ları korunarak aktarır. |
 | Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
-| Testler | `tests/test_books/` | 204 test. Google'a gerçek istek atılmaz. |
+| Üyelik | `app/core/auth/`, `app/services/auth.py`, `app/api/auth.py`, `app/scripts/users.py` | `users` ve `user_sessions` tabloları, kayıt/giriş/oturum uçları, yönetici rolü, web'den üye aktarma. Ayrıntılar: `docs/10`. |
+| Testler | `tests/test_books/` | 285 test (üyelik dahil). Google'a gerçek istek atılmaz. |
 | CI | `.github/workflows/books-api-ci.yml` | Ruff, SQLite (Python 3.10/3.12/3.13) ve PostgreSQL 16. |
 
 Gamification kodu (`app/core/gamification/`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
@@ -80,7 +81,9 @@ Tüm ayrıntılar: `docs/06` Bölüm 3 ve çalışan sunucuda `/docs` (OpenAPI).
 | PATCH | `/api/v1/books/{id}` | Yönetici | Kısmi güncelle |
 | GET | `/health` | — | Sağlık ve veritabanı durumu |
 
-Yönetici istekleri `Authorization: Bearer <BOOKS_ADMIN_TOKEN>` başlığını taşır.
+Üyelik uçları (`/api/v1/auth`, `/api/v1/users/me`, `/api/v1/admin`) için bkz. `docs/10`.
+
+Yönetici istekleri `Authorization: Bearer <anahtar>` başlığını taşır: yönetici oturumu (`POST /api/v1/admin/login`) ya da sunucular arası işler için `BOOKS_ADMIN_TOKEN`.
 
 **Arama hız sınırı:** Google'a giden aramalar (`source=google` veya `all`) sınırlıdır. Sınır aşılınca yanıt yine 200'dür: yerel sonuçlar gelir, `google` boştur, `google_status` `rate_limited` olur ve `Retry-After` başlığı kaç saniye beklemek gerektiğini söyler. Yerel aramalar ve yönetici anahtarıyla gelen istekler sınırlanmaz.
 
@@ -182,12 +185,12 @@ python -m app.scripts.match_google --apply --approve sefiller=GOOGLE_ID   # beli
 | Google arama sonucu | — | `subtitle` ve `publisher` eklendi | Yöneticinin doğru baskıyı seçmesi için |
 | Ek sütunlar | — | `title_sort`, `search_text` (API'de görünmez) | Türk alfabesine göre sıralama ve İ/ı duyarsız arama, veritabanından bağımsız |
 | `ideas` sınırı | Uygulama katmanında | Ayrıca PostgreSQL'de `jsonb_array_length(ideas) <= 4` | Çift koruma |
-| Yönetici yetkisi | Açık konu | Geçici servis anahtarı (`BOOKS_ADMIN_TOKEN`) | Kalıcı yöntem belirlenince yalnızca `app/api/deps.py:require_admin` değişir |
+| Yönetici yetkisi | Açık konu | Yönetici oturumu (`users.role = 'admin'`) ya da servis anahtarı (`BOOKS_ADMIN_TOKEN`) | `docs/09` D2, `docs/10` |
 | `source` ↔ `google_books_id` | İki yönlü eşitlik | Tek yönlü (göç `0002`) | Elle eklenen kitaplar Google'a bağlanabilsin diye (Bölüm 7); `source` kökeni gösterir |
 
 ### 6.2. Hâlâ açık
 
-1. **Yönetici yetkisi:** Ortak oturum, JWT ya da servis anahtarı? (`users` tablosuyla birlikte)
+1. **Yönetici yetkisi:** Uygulandı (`docs/10`): yönetici oturumu + servis anahtarı. D1/D2'ye ekip itirazı bekleniyor.
 2. **Kitap silme:** Silme ucu bilinçli olarak yok. "Yayından kaldırma" (`is_published`) kararı bekleniyor.
 3. **Eksik içerikli kitaplar:** Google'dan gelen, kategorisi ya da özeti olmayan kitaplar web'de gösterilsin mi?
 4. **Arama hız sınırı:** Uygulandı (istemci başına 10, toplam 60 istek/dakika). Değerlerin uygunluğu ekip incelemesine açık.

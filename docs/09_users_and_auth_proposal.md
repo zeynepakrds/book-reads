@@ -2,7 +2,7 @@
 
 **Sorumlu:** Kitap API'si ve Veri Entegrasyonu (Beyza Taşpınar), K3: veritabanı ve `users` tablosu
 **Muhatap:** Web ekibi (beratssen, alimertx), Gamification ekibi (Burak, Derya), tüm ekip
-**Durum:** **Öneri, karar bekliyor.** Kod yazılmadı; bu belge kararlaştırıldıktan sonra uygulanacak.
+**Durum:** **D1 = B ve D2 = `users.role` önerildiği gibi uygulandı** (`docs/10`). Ekip itiraz ederse oturum katmanı değişir. D3–D5 hâlâ açık.
 **İlgili belgeler:** `docs/04` (gamification tabloları `users(id)`'ye bağlanıyor), `docs/06` Açık Konu 1 (yönetici yetkisi), `docs/08` Bölüm 6.2
 
 ---
