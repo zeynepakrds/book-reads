@@ -1,0 +1,87 @@
+"""BookReads API — FastAPI uygulaması.
+
+Çalıştırma (geliştirme)::
+
+    uvicorn app.main:app --reload
+
+Ayarlar ortam değişkenlerinden okunur (bkz. ``.env.example``).
+"""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import Engine, text
+
+from app.api.books import router as books_router
+from app.api.errors import install_error_handlers
+from app.config import Settings, get_settings
+from app.core.books.google_books import GoogleBooksClient
+from app.db.base import make_engine, make_session_factory
+
+API_VERSION = "0.1.0"
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    engine: Engine | None = None,
+    google: GoogleBooksClient | None = None,
+) -> FastAPI:
+    """Uygulamayı kurar. Testler kendi motorunu ve sahte Google istemcisini verir."""
+    settings = settings or get_settings()
+    engine = engine or make_engine(settings.database_url)
+    owns_google = google is None
+    google = google or GoogleBooksClient(settings.google_books_api_key)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        if owns_google:
+            google.close()
+
+    app = FastAPI(
+        title="BookReads API",
+        version=API_VERSION,
+        description="Kitap kataloğu ve Google Books entegrasyonu (docs/06, docs/07).",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
+    app.state.google = google
+
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(settings.cors_origins),
+            allow_methods=["GET", "POST", "PATCH"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    install_error_handlers(app)
+    app.include_router(books_router)
+
+    @app.get("/health", tags=["system"], summary="Sağlık kontrolü")
+    def health() -> dict:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            db = "ok"
+        except Exception:  # noqa: BLE001 - durum bildirimi
+            db = "unavailable"
+        return {"status": "ok" if db == "ok" else "degraded", "database": db, "version": API_VERSION}
+
+    return app
+
+
+def __getattr__(name: str):
+    # ``uvicorn app.main:app`` için tembel oluşturma: içe aktarma sırasında
+    # veritabanına bağlanılmaz (testler create_app'i doğrudan çağırır).
+    if name == "app":
+        global app
+        app = create_app()
+        return app
+    raise AttributeError(name)

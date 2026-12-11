@@ -1,0 +1,15 @@
+{
+  "kind": "books#volume",
+  "id": "ORNEKsparse1",
+  "volumeInfo": {
+    "title": "  Adı   Konmamış  Kitap ",
+    "publishedDate": "c. 1900",
+    "industryIdentifiers": [
+      {"type": "ISBN_13", "identifier": "9780306406158"},
+      {"type": "OTHER", "identifier": "OCLC:12345"}
+    ],
+    "pageCount": 0,
+    "language": "xx-invalid-language-tag-too-long",
+    "imageLinks": {"thumbnail": "ftp://example.invalid/cover.jpg"}
+  }
+}
