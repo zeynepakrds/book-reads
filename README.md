@@ -3,6 +3,7 @@
 # BookReads 📚
 
 ![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
+![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
 
 BookReads is a Goodreads-inspired reading tracker with gamification features.
 
@@ -50,11 +51,39 @@ The final platform and architecture will be decided by the team.
 
 ## Development Status
 
-The project is currently in its planning and initial setup phase.
+The project is currently in its planning and initial setup phase. The backend API for the book catalog, Google Books integration and user accounts is available (see [Backend API](#backend-api)).
 
 The web application lives in the [`web/`](web/) folder (Next.js). Run `npm install` and `npm run dev` **inside `web/`**; see [web/README.md](web/README.md).
 
 Architecture decisions, installation instructions, test results, and screenshots will be added as the project evolves.
+
+## Backend API
+
+The FastAPI backend lives in [`app/`](app/) and provides:
+
+- **Book catalog:** list, detail (UUID or slug), Turkish-aware search, admin create/edit and import from Google Books
+- **Google Books:** search, import, catalog matching and a search rate limit
+- **User accounts:** registration, login, sessions, profile and a separate admin login (`users.role`)
+
+Run it locally from the repository root (Python 3.10+):
+
+```bash
+python -m pip install -r requirements-dev.txt
+alembic upgrade head              # create the tables (SQLite by default, PostgreSQL via DATABASE_URL)
+python -m app.scripts.seed_books  # add the 8 starter books
+uvicorn app.main:app --reload     # API docs: http://127.0.0.1:8000/docs
+python -m pytest tests/test_books # tests
+```
+
+Settings come from environment variables; see [`.env.example`](.env.example). Documentation (in Turkish):
+
+| Document | Content |
+|---|---|
+| [docs/06](docs/06_books_api_contract.md) | Books API contract |
+| [docs/07](docs/07_books_srd.md) | Books module requirements (SRD) |
+| [docs/08](docs/08_books_backend.md) | Setup, environment variables, notes for the web and gamification teams |
+| [docs/09](docs/09_users_and_auth_proposal.md) | Users table and authentication options (decisions D1–D5) |
+| [docs/10](docs/10_users_auth_api.md) | User and session API, migrating web users |
 
 ## Course
 
