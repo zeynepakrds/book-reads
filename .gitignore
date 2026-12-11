@@ -2,3 +2,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+
+# Backend (Kitap API)
+.venv/
+.env
+*.db
+.coverage
+coverage.xml

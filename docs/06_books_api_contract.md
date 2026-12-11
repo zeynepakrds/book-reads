@@ -62,7 +62,7 @@ CREATE TABLE books (
     read_minutes SMALLINT NULL CHECK (read_minutes BETWEEN 1 AND 60),
     difficulty SMALLINT NULL CHECK (difficulty BETWEEN 1 AND 3),
     cover_color CHAR(7) NULL CHECK (cover_color ~ '^#[0-9a-fA-F]{6}$'),
-    cover_ink CHAR(7) NULL CHECK (cover_ink IN ('#ffffff', '#26213f')),
+    cover_ink CHAR(7) NULL CHECK (cover_ink ~ '^#[0-9a-fA-F]{6}$'),
     cover_pattern VARCHAR(10) NULL
         CHECK (cover_pattern IN ('grid', 'dots', 'circle', 'sun', 'arc', 'diag', 'stripes', 'wave')),
 
@@ -81,6 +81,7 @@ CREATE INDEX idx_books_title_lower ON books(lower(title));
 **Notlar:**
 
 * `ideas` öğeleri `{"title": string (≤60), "text": string (≤240)}` biçimindedir; en fazla 4 öğe. Bu kurallar uygulama katmanında (Pydantic) doğrulanır.
+* `cover_ink` her `#RRGGBB` değerini kabul eder: web'deki başlangıç verisinde üç kitap `#1b1a3b` kullanıyor (Simyacı, Hayvan Çiftliği, Kürk Mantolu Madonna). Web yönetim formu şu an yalnızca `#ffffff` ve `#26213f` sunuyor.
 * Kategoriler web'deki sabit listeyle aynıdır (`web/lib/categories.ts`). Yeni kategori, iki yerde birlikte eklenir. Google'ın kendi kategori adları kataloğa yazılmaz; içe aktarılan kitabın kategorisini yönetici seçer.
 * `page_count` gamification için kritiktir. Google bu alanı boş ya da yanlış verebilir. Bu yüzden:
   * `page_count IS NULL` olan bir kitap için okuma kaydı açılamaz (bkz. Bölüm 6).
@@ -285,7 +286,7 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 
 1. Başlık küçük harfe çevrilir; Türkçe harfler dönüştürülür: `ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u`.
 2. Harf ve rakam dışındaki her şey `-` olur; art arda gelen `-` teke indirilir, baştaki ve sondaki atılır.
-3. En fazla 80 karakter (kelime ortasında kesilmez).
+3. Üretilen slug en fazla 60 karakterdir (web yönetim formunun sınırı; kelime ortasında kesilmez). Elle verilen slug 80 karaktere kadar kabul edilir.
 4. Çakışma varsa `-2`, `-3`, … eklenir.
 5. Boş kalırsa (ör. yalnızca sembollerden oluşan başlık) `kitap-<id'nin ilk 8 hanesi>` kullanılır.
 
@@ -317,7 +318,7 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 
 ## 8. Açık Konular
 
-1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Şu an yönetici oturumu Next.js uygulamasında. FastAPI tarafında nasıl doğrulanacağı (ortak oturum, servis anahtarı veya JWT) `users` tablosuyla birlikte belirlenecek.
+1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Şu an yönetici oturumu Next.js uygulamasında. FastAPI tarafında nasıl doğrulanacağı (ortak oturum, servis anahtarı veya JWT) `users` tablosuyla birlikte belirlenecek. Karar verilene kadar geçici olarak bir servis anahtarı kullanılır (`Authorization: Bearer <BOOKS_ADMIN_TOKEN>`, bkz. `docs/08`).
 2. **Kitap silme:** Web panelinde kitap silinince soruları ve yorumları da siliniyor. Gamification kayıtları (`user_completed_books`) varken silme yerine "yayından kaldırma" (`is_published`) önerilir. Karar bekliyor.
 3. **Web ile API'nin bağlanması:** Next.js uygulamasının veriyi bu API'den çekmeye ne zaman geçeceği web ekibiyle planlanacak.
 4. **Hız sınırı:** Arama ucunda (özellikle `source=google`) istek sınırı belirlenecek.
