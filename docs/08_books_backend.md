@@ -16,7 +16,8 @@
 | İş mantığı | `app/services/books.py` | Listeleme, arama, ekleme, içe aktarma, güncelleme. |
 | HTTP | `app/api/`, `app/main.py` | FastAPI uçları, hata gövdeleri, yönetici doğrulaması. |
 | Taşıma | `app/scripts/seed_books.py`, `app/db/seed/books.json` | Web'deki 8 kitabı slug'ları korunarak aktarır. |
-| Testler | `tests/test_books/` | 166 test. Google'a gerçek istek atılmaz. |
+| Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
+| Testler | `tests/test_books/` | 184 test. Google'a gerçek istek atılmaz. |
 | CI | `.github/workflows/books-api-ci.yml` | Ruff, SQLite (Python 3.10/3.12/3.13) ve PostgreSQL 16. |
 
 Gamification kodu (`app/core/gamification/`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
@@ -134,7 +135,21 @@ Google'dan içe aktarılan kitaplarda kategori, özet, ana fikirler ve kapak tas
 3. Panele "Google'dan ekle" eklenir (`GET /books/search?source=google`, `POST /books/import`).
 4. Sorular, yorumlar ve quiz kayıtları `bookSlug` yerine `book_id` kullanmaya başlar (slug kalıcı olduğundan geçiş süresince ikisi birlikte çalışır).
 
-### 4.3. Web verisiyle senkron
+### 4.3. Google eşleştirmesi
+
+```bash
+python -m app.scripts.match_google                     # rapor, veritabanına yazmaz
+python -m app.scripts.match_google --report rapor.md   # raporu dosyaya da yazar
+python -m app.scripts.match_google --apply             # yalnızca "kesin" eşleşmeleri yazar
+python -m app.scripts.match_google --apply --approve sefiller=GOOGLE_ID   # belirsiz olanı onayla
+```
+
+* **Kesin:** başlık birebir aynı, yazar aynı, ISBN-13 var ve aday başka bir kitapta kullanılmıyor (puan ≥ 85).
+* **Belirsiz:** rapor adayları ve her biri için hazır `--approve` komutunu listeler; yönetici doğru baskıyı seçer.
+* Yazılan alanlar yalnızca **boş** olanlardır: `google_books_id`, `isbn_13`, `isbn_10`, `cover_url`, (boşsa) `page_count`. Başlık, özet, ana fikirler, kategori ve kapak tasarımı değişmez; `source` `manual` kalır.
+* Kota dolarsa betik durur ve 2 koduyla çıkar; tekrar çalıştırıldığında zaten bağlı kitapları atlar.
+
+### 4.4. Web verisiyle senkron
 
 `app/db/seed/books.json`, `web/lib/data/books.ts` dosyasından üretildi. Web dosyası değişirse `tests/test_books/test_seed_and_migrations.py` farkı yakalar ve CI kırmızıya döner. Kategori ve desen listeleri de `web/lib/types.ts` ile karşılaştırılır.
 
@@ -161,6 +176,7 @@ Google'dan içe aktarılan kitaplarda kategori, özet, ana fikirler ve kapak tas
 | Ek sütunlar | — | `title_sort`, `search_text` (API'de görünmez) | Türk alfabesine göre sıralama ve İ/ı duyarsız arama, veritabanından bağımsız |
 | `ideas` sınırı | Uygulama katmanında | Ayrıca PostgreSQL'de `jsonb_array_length(ideas) <= 4` | Çift koruma |
 | Yönetici yetkisi | Açık konu | Geçici servis anahtarı (`BOOKS_ADMIN_TOKEN`) | Kalıcı yöntem belirlenince yalnızca `app/api/deps.py:require_admin` değişir |
+| `source` ↔ `google_books_id` | İki yönlü eşitlik | Tek yönlü (göç `0002`) | Elle eklenen kitaplar Google'a bağlanabilsin diye (Bölüm 7); `source` kökeni gösterir |
 
 ### 6.2. Hâlâ açık
 
@@ -168,5 +184,5 @@ Google'dan içe aktarılan kitaplarda kategori, özet, ana fikirler ve kapak tas
 2. **Kitap silme:** Silme ucu bilinçli olarak yok. "Yayından kaldırma" (`is_published`) kararı bekleniyor.
 3. **Eksik içerikli kitaplar:** Google'dan gelen, kategorisi ya da özeti olmayan kitaplar web'de gösterilsin mi?
 4. **Arama hız sınırı:** `source=google` için istek sınırı henüz yok.
-5. **Google eşleştirmesi:** 8 başlangıç kitabının Google kaydıyla (ISBN, kapak) eşleştirilmesi API anahtarı gelince yapılacak (`docs/06` Bölüm 7).
+5. **Google eşleştirmesi:** Betik hazır (Bölüm 4.3). 8 başlangıç kitabı için gerçek çalıştırma API anahtarı gelince yapılacak; belirsiz eşleşmeler yönetici onayı bekleyecek.
 6. **Google Books kullanım koşulları:** Atıf gereksinimi kontrol edilecek.

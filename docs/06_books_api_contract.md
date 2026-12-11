@@ -69,8 +69,10 @@ CREATE TABLE books (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+    -- Tek yönlü: Google'dan içe aktarılan kitabın kimliği zorunlu; elle eklenen
+    -- kitap sonradan Google'a bağlanabilir ve 'manual' kalır (Bölüm 7).
     CONSTRAINT chk_google_source CHECK (
-        (source = 'google_books') = (google_books_id IS NOT NULL)
+        source <> 'google_books' OR google_books_id IS NOT NULL
     )
 );
 
@@ -311,7 +313,7 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 ## 7. Mevcut Verinin Taşınması
 
 * Web'deki 8 başlangıç kitabı (`web/lib/data/books.ts`) `source = 'manual'` olarak, slug'ları **değiştirilmeden** ve yeni UUID'lerle kataloğa aktarılır.
-* Her kitap için Google Books'ta ISBN ile eşleşen kayıt aranır; bulunursa `google_books_id`, `isbn_13` ve `cover_url` eklenir. Mevcut içerik alanları (özet, ana fikirler vb.) **ezilmez**.
+* Her kitap için Google Books'ta ISBN ile eşleşen kayıt aranır; bulunursa `google_books_id`, `isbn_13` ve `cover_url` eklenir. Mevcut içerik alanları (özet, ana fikirler vb.) **ezilmez**. `source` değeri `manual` olarak kalır; `source` kitabın kataloğa nasıl eklendiğini gösterir. Eşleştirme `python -m app.scripts.match_google` ile yapılır (bkz. `docs/08` Bölüm 4.3).
 * Eşleştirme sonucu bir raporla ekibe sunulur; belirsiz eşleşmeler elle onaylanır.
 
 ---
