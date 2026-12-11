@@ -17,6 +17,15 @@ def _csv(value: str | None) -> list[str]:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
 
 
+def _int(value: str | None, default: int) -> int:
+    if value is None or not value.strip():
+        return default
+    try:
+        return max(0, int(value))
+    except ValueError as exc:
+        raise ValueError(f"Tam sayı bekleniyordu: {value!r}") from exc
+
+
 @dataclass(frozen=True)
 class Settings:
     #: SQLAlchemy adresi. Üretim: ``postgresql+psycopg://kullanici:parola@sunucu/bookreads``
@@ -28,6 +37,13 @@ class Settings:
     admin_token: str | None = None
     #: Tarayıcıdan doğrudan erişecek kökenler (ör. ``http://localhost:3000``).
     cors_origins: tuple[str, ...] = ()
+    #: Google araması (``source=google|all``) için istemci IP'si başına dakikalık sınır.
+    #: 0 sınırı kapatır. Yönetici anahtarıyla gelen istekler sınırlanmaz.
+    google_search_per_minute: int = 10
+    #: Tüm istemciler için toplam dakikalık Google arama sınırı (günlük kotayı korur). 0: kapalı.
+    google_search_global_per_minute: int = 60
+    #: ``X-Forwarded-For`` başlığına güvenilecek vekil sunucular (ör. Next.js sunucusunun IP'si).
+    trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -36,6 +52,12 @@ class Settings:
             google_books_api_key=os.environ.get("GOOGLE_BOOKS_API_KEY") or None,
             admin_token=os.environ.get("BOOKS_ADMIN_TOKEN") or None,
             cors_origins=tuple(_csv(os.environ.get("CORS_ORIGINS"))),
+            google_search_per_minute=_int(os.environ.get("GOOGLE_SEARCH_PER_MINUTE"), 10),
+            google_search_global_per_minute=_int(
+                os.environ.get("GOOGLE_SEARCH_GLOBAL_PER_MINUTE"), 60
+            ),
+            trusted_proxies=tuple(_csv(os.environ.get("TRUSTED_PROXIES")))
+            or ("127.0.0.1", "::1"),
         )
 
 

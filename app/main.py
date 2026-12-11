@@ -19,6 +19,7 @@ from app.api.books import router as books_router
 from app.api.errors import install_error_handlers
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
+from app.core.rate_limit import SlidingWindowLimiter, parse_networks
 from app.db.base import make_engine, make_session_factory
 
 API_VERSION = "0.1.0"
@@ -52,6 +53,11 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
     app.state.google = google
+    app.state.google_ip_limiter = SlidingWindowLimiter(settings.google_search_per_minute, 60)
+    app.state.google_global_limiter = SlidingWindowLimiter(
+        settings.google_search_global_per_minute, 60
+    )
+    app.state.trusted_networks = parse_networks(settings.trusted_proxies)
 
     if settings.cors_origins:
         app.add_middleware(

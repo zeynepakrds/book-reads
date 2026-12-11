@@ -9,10 +9,16 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_google, get_session, require_admin
+from app.api.deps import (
+    BearerDep,
+    get_google,
+    get_session,
+    google_search_gate,
+    require_admin,
+)
 from app.api.schemas import (
     BookCreate,
     BookDetail,
@@ -61,12 +67,18 @@ def list_books(
     responses={422: _E},
 )
 def search_books(
+    request: Request,
+    response: Response,
+    credentials: BearerDep,
     session: SessionDep,
     google: GoogleDep,
     q: Annotated[str, Query(min_length=1, max_length=200)],
     source: Literal["local", "google", "all"] = "local",
     limit: Annotated[int, Query(ge=1, le=40)] = 10,
 ) -> dict:
+    """Google sonuçları istemci başına hız sınırlıdır; sınır aşılınca yerel sonuçlar
+    yine döner ve ``google_status = "rate_limited"`` olur (``Retry-After`` başlığıyla).
+    """
     query = clean_text(q)
     if not 2 <= len(query) <= 100:
         raise svc.CatalogError(
@@ -75,7 +87,12 @@ def search_books(
             "Arama metni 2-100 karakter olmalı.",
             details=[{"loc": ["query", "q"], "msg": "2-100 karakter olmalı", "type": "string_length"}],
         )
-    return svc.search(session, google, query, source=source, limit=limit)
+    allowed = True
+    if source != "local":
+        allowed, wait = google_search_gate(request, credentials)
+        if not allowed:
+            response.headers["Retry-After"] = str(wait)
+    return svc.search(session, google, query, source=source, limit=limit, google_allowed=allowed)
 
 
 @router.get(

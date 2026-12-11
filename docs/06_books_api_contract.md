@@ -205,7 +205,7 @@ Web'in `/kitaplar/{slug}` sayfası içindir. Yanıt 3.2 ile aynıdır. Yoksa **4
 }
 ```
 
-`google_status`: `ok`, `skipped` (`source=local`), `unavailable` (Google'a ulaşılamadı) veya `quota_exceeded`. **Google hatası yerel sonuçları engellemez**: yanıt yine 200'dür, yalnızca `google` boş ve `google_status` hata durumunu gösterir.
+`google_status`: `ok`, `skipped` (`source=local`), `unavailable` (Google'a ulaşılamadı), `quota_exceeded` veya `rate_limited` (istemcinin Google arama sınırı doldu; yanıtta `Retry-After` başlığı bulunur). **Google hatası yerel sonuçları engellemez**: yanıt yine 200'dür, yalnızca `google` boş ve `google_status` hata durumunu gösterir.
 
 ### 3.5. `POST /api/v1/books/import` (yönetici)
 
@@ -323,4 +323,4 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Şu an yönetici oturumu Next.js uygulamasında. FastAPI tarafında nasıl doğrulanacağı (ortak oturum, servis anahtarı veya JWT) `users` tablosuyla birlikte belirlenecek. Karar verilene kadar geçici olarak bir servis anahtarı kullanılır (`Authorization: Bearer <BOOKS_ADMIN_TOKEN>`, bkz. `docs/08`).
 2. **Kitap silme:** Web panelinde kitap silinince soruları ve yorumları da siliniyor. Gamification kayıtları (`user_completed_books`) varken silme yerine "yayından kaldırma" (`is_published`) önerilir. Karar bekliyor.
 3. **Web ile API'nin bağlanması:** Next.js uygulamasının veriyi bu API'den çekmeye ne zaman geçeceği web ekibiyle planlanacak.
-4. **Hız sınırı:** Arama ucunda (özellikle `source=google`) istek sınırı belirlenecek.
+4. **Hız sınırı:** Google'a giden aramalar (`source=google|all`) istemci IP'si başına dakikada 10, tüm istemciler için toplam dakikada 60 ile sınırlıdır (ortam değişkenleriyle değiştirilebilir, bkz. `docs/08`). Sınır aşılınca yerel sonuçlar yine döner. Değerler ekip incelemesine açıktır.
