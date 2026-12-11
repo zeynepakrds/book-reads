@@ -99,7 +99,9 @@ class Book(Base):
         ),
         CheckConstraint(_in("source", SOURCES), name="chk_books_source"),
         CheckConstraint(
-            "(source = 'google_books') = (google_books_id IS NOT NULL)",
+            # Tek yönlü: Google'dan içe aktarılan kitabın Google kimliği olmalı; elle
+            # eklenen kitap da sonradan Google'a bağlanabilir ve 'manual' kalır (0002).
+            "source <> 'google_books' OR google_books_id IS NOT NULL",
             name="chk_books_google_source",
         ),
         CheckConstraint(
