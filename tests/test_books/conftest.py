@@ -1,4 +1,4 @@
-"""Kitap API'si test donanımı.
+"""Kitap ve üyelik API'si test donanımı.
 
 Varsayılan olarak her test kendi SQLite veritabanını kullanır. ``TEST_DATABASE_URL``
 tanımlıysa (CI'da PostgreSQL), şema Alembic göçüyle kurulur ve her testten sonra
@@ -47,8 +47,8 @@ def _pg_engine() -> Iterator[Engine | None]:
         return
     engine = make_engine(TEST_DATABASE_URL)
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS books"))
-        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        for table in ("user_sessions", "users", "books", "alembic_version"):
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
     command.upgrade(alembic_config(TEST_DATABASE_URL), "head")
     yield engine
     command.downgrade(alembic_config(TEST_DATABASE_URL), "base")
@@ -65,7 +65,8 @@ def engine(_pg_engine: Engine | None, db_url: str) -> Iterator[Engine]:
     if _pg_engine is not None:
         yield _pg_engine
         with _pg_engine.begin() as conn:
-            conn.execute(text("DELETE FROM books"))
+            for table in ("user_sessions", "users", "books"):
+                conn.execute(text(f"DELETE FROM {table}"))
         return
     command.upgrade(alembic_config(db_url), "head")
     eng = make_engine(db_url)
@@ -110,6 +111,7 @@ def settings(db_url: str) -> Settings:
 @pytest.fixture
 def client(settings: Settings, engine: Engine, google_client: GoogleBooksClient) -> Iterator[TestClient]:
     app = create_app(settings, engine=engine, google=google_client)
+    app.state.login_failure_delay = 0
     with TestClient(app) as c:
         yield c
 

@@ -59,6 +59,34 @@ class SlidingWindowLimiter:
             q.append(now)
             return True
 
+    def blocked(self, key: str) -> bool:
+        """Saymadan bakar: sınır dolu mu? (Yalnızca başarısız denemeleri saymak için.)"""
+        if not self.enabled:
+            return False
+        cutoff = self._clock() - self.window
+        with self._lock:
+            q = self._hits.get(key)
+            if not q:
+                return False
+            while q and q[0] <= cutoff:
+                q.popleft()
+            return len(q) >= self.limit
+
+    def record(self, key: str) -> None:
+        """Sınıra bakmadan bir deneme kaydeder."""
+        if not self.enabled:
+            return
+        with self._lock:
+            if key not in self._hits and len(self._hits) >= self._max_keys:
+                self._prune(self._clock() - self.window)
+                if len(self._hits) >= self._max_keys:
+                    self._hits.pop(next(iter(self._hits)))
+            self._hits.setdefault(key, deque()).append(self._clock())
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
     def retry_after(self, key: str) -> int:
         """Bir sonraki isteğin kabul edileceği ana kalan saniye (en az 1)."""
         with self._lock:

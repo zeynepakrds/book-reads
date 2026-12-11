@@ -53,6 +53,7 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status,
             content=error_body(exc.code, exc.message, book_id=book_id, details=exc.details),
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

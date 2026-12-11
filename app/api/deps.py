@@ -1,4 +1,4 @@
-"""FastAPI bağımlılıkları: veritabanı oturumu, Google istemcisi, yönetici yetkisi."""
+"""FastAPI bağımlılıkları: veritabanı oturumu, Google istemcisi, üye ve yönetici yetkisi."""
 
 from __future__ import annotations
 
@@ -12,9 +12,14 @@ from sqlalchemy.orm import Session
 
 from app.core.books.google_books import GoogleBooksClient
 from app.core.rate_limit import client_ip
+from app.db.users import User, UserSession
+from app.services import auth as auth_svc
 from app.services.books import CatalogError
 
-bearer = HTTPBearer(auto_error=False, description="Yönetici servis anahtarı (BOOKS_ADMIN_TOKEN)")
+bearer = HTTPBearer(
+    auto_error=False,
+    description="Oturum anahtarı (üye/yönetici) ya da yönetici servis anahtarı (BOOKS_ADMIN_TOKEN)",
+)
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -66,22 +71,50 @@ def google_search_gate(
     return True, 0
 
 
+BearerDep = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+
+
+def _bearer_token(credentials: HTTPAuthorizationCredentials | None) -> str | None:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    return credentials.credentials
+
+
+def current_member(
+    session: Annotated[Session, Depends(get_session)], credentials: BearerDep
+) -> tuple[User, UserSession]:
+    """Üye oturumu zorunlu. Yönetici oturumu üye yetkisi vermez (web ile aynı)."""
+    found = auth_svc.resolve(session, _bearer_token(credentials), kind="member")
+    if found is None:
+        raise CatalogError(401, "unauthorized", "Bu işlem için giriş yapmalısın.")
+    return found
+
+
+def current_admin_session(
+    session: Annotated[Session, Depends(get_session)], credentials: BearerDep
+) -> tuple[User, UserSession]:
+    found = auth_svc.resolve(session, _bearer_token(credentials), kind="admin")
+    if found is None:
+        raise CatalogError(401, "unauthorized", "Yönetici oturumu gerekli.")
+    return found
+
+
 def require_admin(
     request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> None:
-    """Geçici yönetici doğrulaması: ``Authorization: Bearer <BOOKS_ADMIN_TOKEN>``.
+    session: Annotated[Session, Depends(get_session)],
+    credentials: BearerDep,
+) -> User | None:
+    """Yönetici yetkisi: yönetici oturumu (``POST /api/v1/admin/login``) ya da
+    sunucular arası işler için ``BOOKS_ADMIN_TOKEN`` servis anahtarı.
 
-    Kalıcı yöntem (ortak oturum / JWT) docs/06 Açık Konu 1'de karara bağlanınca
-    yalnızca bu fonksiyon değişecek.
+    Servis anahtarıyla gelinirse ``None``, oturumla gelinirse yönetici döner.
     """
-    expected: str | None = request.app.state.settings.admin_token
-    if not expected:
-        raise CatalogError(403, "forbidden", "Yönetici işlemleri bu sunucuda kapalı.")
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        raise CatalogError(401, "unauthorized", "Yönetici anahtarı gerekli.")
-    if not hmac.compare_digest(credentials.credentials.encode(), expected.encode()):
-        raise CatalogError(403, "forbidden", "Yönetici anahtarı geçersiz.")
-
-
-BearerDep = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+    token = _bearer_token(credentials)
+    if token is None:
+        raise CatalogError(401, "unauthorized", "Yönetici yetkisi gerekli.")
+    if _is_admin(request, credentials):
+        return None
+    found = auth_svc.resolve(session, token, kind="admin")
+    if found is None:
+        raise CatalogError(403, "forbidden", "Yönetici yetkisi geçersiz ya da süresi dolmuş.")
+    return found[0]

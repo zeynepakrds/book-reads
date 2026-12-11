@@ -10,6 +10,11 @@ on:
       - "tests/test_books/**"
       - "web/lib/data/books.ts"
       - "web/lib/types.ts"
+      - "web/lib/settings.ts"
+      - "web/lib/auth-constants.ts"
+      - "web/lib/password-strength.ts"
+      - "web/lib/data/common-passwords.ts"
+      - "web/lib/server/users.ts"
       - "alembic.ini"
       - "requirements*.txt"
       - ".github/workflows/books-api-ci.yml"
@@ -21,6 +26,11 @@ on:
       - "tests/test_books/**"
       - "web/lib/data/books.ts"
       - "web/lib/types.ts"
+      - "web/lib/settings.ts"
+      - "web/lib/auth-constants.ts"
+      - "web/lib/password-strength.ts"
+      - "web/lib/data/common-passwords.ts"
+      - "web/lib/server/users.ts"
       - "alembic.ini"
       - "requirements*.txt"
       - ".github/workflows/books-api-ci.yml"
@@ -33,7 +43,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BOOKS_PATHS: app/core/books app/core/rate_limit.py app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books
+  BOOKS_PATHS: app/core/books app/core/auth app/core/rate_limit.py app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books
 
 jobs:
   lint:
@@ -66,7 +76,7 @@ jobs:
         run: >
           python -m pytest tests/test_books -ra
           -W ignore::DeprecationWarning
-          --cov=app.core.books --cov=app.core.rate_limit --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
+          --cov=app.core.books --cov=app.core.auth --cov=app.core.rate_limit --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
           --cov-report=term-missing
           --cov-fail-under=90
 

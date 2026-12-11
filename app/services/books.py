@@ -35,6 +35,8 @@ class CatalogError(Exception):
     message: str
     book_id: uuid.UUID | None = None
     details: list[dict] | None = field(default=None)
+    #: Yanıta eklenecek başlıklar (ör. ``Retry-After``).
+    headers: dict[str, str] | None = field(default=None)
 
     def __str__(self) -> str:
         return f"{self.code}: {self.message}"

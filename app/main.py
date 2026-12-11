@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine, text
 
+from app.api.auth import LoginLimiters, admin_router, auth_router, users_router
 from app.api.books import router as books_router
 from app.api.errors import install_error_handlers
 from app.config import Settings, get_settings
@@ -46,7 +47,7 @@ def create_app(
     app = FastAPI(
         title="BookReads API",
         version=API_VERSION,
-        description="Kitap kataloğu ve Google Books entegrasyonu (docs/06, docs/07).",
+        description="Kitap kataloğu, Google Books entegrasyonu ve üyelik (docs/06, docs/07, docs/10).",
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -58,17 +59,23 @@ def create_app(
         settings.google_search_global_per_minute, 60
     )
     app.state.trusted_networks = parse_networks(settings.trusted_proxies)
+    app.state.login_limiters = LoginLimiters()
+    #: Başarısız girişten sonra bekleme (saniye, üstüne 0-0,3 sn rastgele). Testler 0 yapar.
+    app.state.login_failure_delay = 0.25
 
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=list(settings.cors_origins),
-            allow_methods=["GET", "POST", "PATCH"],
+            allow_methods=["GET", "POST", "PATCH", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
         )
 
     install_error_handlers(app)
     app.include_router(books_router)
+    app.include_router(auth_router)
+    app.include_router(users_router)
+    app.include_router(admin_router)
 
     @app.get("/health", tags=["system"], summary="Sağlık kontrolü")
     def health() -> dict:
