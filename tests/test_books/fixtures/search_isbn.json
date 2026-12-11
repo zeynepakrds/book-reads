@@ -1,0 +1,17 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "ORNEK1984aaA",
+      "volumeInfo": {
+        "title": "Bin Dokuz Yüz Seksen Dört",
+        "authors": ["George Orwell"],
+        "publishedDate": "2013-01-03",
+        "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9780306406157"}],
+        "pageCount": 352
+      }
+    }
+  ]
+}

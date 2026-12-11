@@ -1,0 +1,39 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 3,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "ORNEK1984aaA",
+      "volumeInfo": {
+        "title": "Bin Dokuz Yüz Seksen Dört",
+        "authors": ["George Orwell"],
+        "publishedDate": "2013",
+        "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9780306406157"}],
+        "pageCount": 352,
+        "language": "tr",
+        "imageLinks": {"thumbnail": "http://books.google.com/books/content?id=ORNEK1984aaA&printsec=frontcover&img=1&zoom=1&edge=curl"}
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ORNEKanimal1",
+      "volumeInfo": {
+        "title": "Hayvan Çiftliği",
+        "authors": ["George Orwell"],
+        "pageCount": 12000,
+        "industryIdentifiers": [{"type": "ISBN_10", "identifier": "0-8044-2957-X"}]
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "ORNEKnotitle",
+      "volumeInfo": {"authors": ["Başlıksız"]}
+    },
+    {
+      "kind": "books#volume",
+      "id": "ORNEK1984aaA",
+      "volumeInfo": {"title": "Tekrar eden sonuç", "authors": ["George Orwell"]}
+    }
+  ]
+}
