@@ -18,10 +18,11 @@
 | Taşıma | `app/scripts/seed_books.py`, `app/db/seed/books.json` | Web'deki 8 kitabı slug'ları korunarak aktarır. |
 | Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
 | Üyelik | `app/core/auth/`, `app/services/auth.py`, `app/api/auth.py`, `app/scripts/users.py` | `users` ve `user_sessions` tabloları, kayıt/giriş/oturum uçları, yönetici rolü, web'den üye aktarma. Ayrıntılar: `docs/10`. |
-| Testler | `tests/test_books/` | 285 test (üyelik dahil). Google'a gerçek istek atılmaz. |
+| Okuma kaydı bağlantısı | `app/api/gamification.py`, `migrations/versions/0004_gamification.py` | Oyunlaştırma ekibinin `POST /api/v1/reading-logs` ucunu uygulamaya bağlar: oyunlaştırma tabloları (Alembic), üye oturumundan kimlik, uygulamanın veritabanı bağlantısı, üye başına hız sınırı. Kurallar ve uç: `docs/04`, `docs/12`. |
+| Testler | `tests/test_books/` | 306 test (üyelik ve okuma kaydı bağlantısı dahil). Google'a gerçek istek atılmaz. |
 | CI | `.github/workflows/books-api-ci.yml` | Ruff, SQLite (Python 3.10/3.12/3.13) ve PostgreSQL 16. |
 
-Gamification kodu (`app/core/gamification/`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
+Oyunlaştırma kodu (`app/core/gamification/`, `app/services/gamification/`, `app/api/v1/`, `db/migrations/005_gamification.sql`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
 
 ---
 
@@ -33,7 +34,7 @@ python -m venv .venv
 python -m pip install -r requirements-dev.txt
 
 cp .env.example .env              # değerleri doldurun; .env repoya eklenmez
-alembic upgrade head              # tabloyu oluşturur
+alembic upgrade head              # tüm tabloları oluşturur (kitap, üyelik, oyunlaştırma)
 python -m app.scripts.seed_books  # 8 başlangıç kitabını ekler (tekrar çalıştırılabilir)
 uvicorn app.main:app --reload     # http://127.0.0.1:8000/docs
 ```
@@ -60,6 +61,7 @@ TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest tests/test_books  # 
 | `CORS_ORIGINS` | Hayır | Tarayıcı doğrudan çağıracaksa, ör. `http://localhost:3000` |
 | `GOOGLE_SEARCH_PER_MINUTE` | Hayır | İstemci IP'si başına dakikalık Google arama sınırı (varsayılan 10, `0` kapatır) |
 | `GOOGLE_SEARCH_GLOBAL_PER_MINUTE` | Hayır | Tüm istemciler için toplam dakikalık sınır (varsayılan 60, `0` kapatır) |
+| `READING_LOGS_PER_MINUTE` | Hayır | `POST /api/v1/reading-logs` için üye başına dakikalık sınır (varsayılan 30, `0` kapatır) |
 | `TRUSTED_PROXIES` | Next.js sunucudan çağırıyorsa evet | `X-Forwarded-For` başlığına güvenilecek adresler/ağlar (varsayılan `127.0.0.1,::1`) |
 
 Gizli değerler yalnızca ortam değişkenindedir. Repoya, loglara ve hata mesajlarına yazılmaz.
@@ -82,6 +84,14 @@ Tüm ayrıntılar: `docs/06` Bölüm 3 ve çalışan sunucuda `/docs` (OpenAPI).
 | GET | `/health` | — | Sağlık ve veritabanı durumu |
 
 Üyelik uçları (`/api/v1/auth`, `/api/v1/users/me`, `/api/v1/admin`) için bkz. `docs/10`.
+
+**Okuma kaydı:** `POST /api/v1/reading-logs` (üye oturumu ve `Idempotency-Key` başlığı zorunlu; gövde `{"book_id", "pages_read"}`). Yanıt ve kurallar oyunlaştırma ekibinindir: `docs/04` ve `docs/12`. Bu taraftaki bağlantı:
+
+- Kullanıcı kimliği yalnızca üye oturumundan gelir; yönetici oturumu ve `BOOKS_ADMIN_TOKEN` bu uca erişemez (401).
+- Üye başına dakikada en fazla `READING_LOGS_PER_MINUTE` istek; aşılınca `429 too_many_attempts` ve `Retry-After`.
+- Tablolar `alembic upgrade head` ile kurulur (`0004_gamification`). `db/migrations/005_gamification.sql` ile aynı kaldığı testle denetlenir; SQL dosyası değişirse göç de güncellenmelidir.
+- Tarayıcı doğrudan çağırıyorsa CORS `Idempotency-Key` başlığına izin verir; `Retry-After` ve `Idempotent-Replayed` yanıt başlıkları okunabilir.
+- SQLite'ta (yerel geliştirme, testler) UUID'ler farklı saklandığı için bağlantı katmanında çevrilir; PostgreSQL'de bağlantı olduğu gibi kullanılır.
 
 Yönetici istekleri `Authorization: Bearer <anahtar>` başlığını taşır: yönetici oturumu (`POST /api/v1/admin/login`) ya da sunucular arası işler için `BOOKS_ADMIN_TOKEN`.
 
