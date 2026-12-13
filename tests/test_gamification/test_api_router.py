@@ -66,19 +66,26 @@ class TestRouter:
         _, client = self.make()
         response = client.post(URL, json={"book_id": BOOK_1, "pages_read": 10}, headers=headers())
         assert response.status_code == 400
-        assert response.json()["error"]["code"] == "idempotency_key_required"
+        body = response.json()
+        assert set(body) == {"error"} and body["error"]["code"] == "idempotency_key_required"
+        assert body["error"]["details"][0]["loc"] == ["header", "Idempotency-Key"]
 
     def test_invalid_fields_are_a_422_with_our_error_shape(self):
         _, client = self.make()
         response = client.post(URL, json={"book_id": BOOK_1, "pages_read": "10"}, headers=headers(key(3)))
         assert response.status_code == 422
-        assert response.json()["error"]["code"] == "validation_error"
+        body = response.json()
+        assert set(body) == {"error"} and body["error"]["code"] == "validation_error"
+        assert body["error"]["details"][0]["loc"] == ["body", "pages_read"]
 
     def test_service_errors_are_mapped(self):
         _, client = self.make()
         unknown_book = "c5b9f432-83fd-4dc4-a22c-ab9d2fac4f21"
         response = client.post(URL, json={"book_id": unknown_book, "pages_read": 10}, headers=headers(key(4)))
-        assert response.status_code == 404 and response.json()["error"]["code"] == "book_not_found"
+        assert response.status_code == 404
+        body = response.json()
+        assert set(body) == {"error"} and body["error"]["code"] == "book_not_found"
+        assert body["error"]["details"][0]["loc"] == ["body", "book_id"]
 
     def test_a_body_that_is_not_an_object_is_rejected(self):
         _, client = self.make()

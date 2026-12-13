@@ -82,9 +82,12 @@ class IntegrationScenarios:
             for missing in (None, "", "   "):
                 response = self.post(env, payload, idempotency_key=missing)
                 assert response.status_code == 400
+                assert set(response.body) == {"error"}
                 assert response.body["error"]["code"] == "idempotency_key_required"
+                assert response.body["error"]["details"][0]["loc"] == ["header", "Idempotency-Key"]
             invalid = self.post(env, payload, idempotency_key="not-a-uuid")
             assert invalid.status_code == 400 and invalid.body["error"]["code"] == "idempotency_key_invalid"
+            assert invalid.body["error"]["details"][0]["loc"] == ["header", "Idempotency-Key"]
             assert env.event_count() == 0
 
     def test_body_must_be_an_object_with_exactly_book_id_and_pages_read(self):
@@ -104,8 +107,13 @@ class IntegrationScenarios:
             for payload in bad_payloads:
                 response = self.post(env, payload)
                 assert response.status_code == 422, payload
-                assert response.body["status"] == "error"
+                assert set(response.body) == {"error"}
                 assert response.body["error"]["code"] == "validation_error"
+                if isinstance(payload, dict):
+                    detail = response.body["error"]["details"][0]
+                    assert detail["loc"][0] == "body" and detail["type"] == "validation_error"
+                else:
+                    assert "details" not in response.body["error"]
             assert env.event_count() == 0
 
     # ─── hata eşleme ──────────────────────────────────────────────
@@ -125,7 +133,9 @@ class IntegrationScenarios:
             cases.append((self.post(env, {"book_id": BOOK_2, "pages_read": 1}), 409, "book_already_completed"))
             for response, status, code in cases:
                 assert (response.status_code, response.body["error"]["code"]) == (status, code), code
-                assert set(response.body) == {"status", "error"} and response.body["status"] == "error"
+                assert set(response.body) == {"error"}
+                detail = response.body["error"]["details"][0]
+                assert set(detail) == {"loc", "msg", "type"} and detail["type"] == code
 
     # ─── çok günlü senaryo: servis == çekirdek motor ──────────────
     def test_multi_day_scenario_matches_an_independent_reference_model(self):

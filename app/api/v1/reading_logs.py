@@ -53,11 +53,13 @@ class HttpResponse:
 
 
 def error_response(status_code: int, code: str, message: str, field_name: str = "") -> HttpResponse:
-    """Standart hata gövdesi: {"status": "error", "error": {"code", "message", "field"}}."""
+    """Standart hata gövdesi (`docs/06` Bölüm 3.7 ile uyumlu):
+    `{"error": {"code", "message", ("details": [{"loc", "msg", "type"}])}}`."""
     error: dict[str, Any] = {"code": code, "message": message}
     if field_name:
-        error["field"] = field_name
-    return HttpResponse(status_code, {"status": "error", "error": error})
+        location = "header" if field_name == "Idempotency-Key" else "body"
+        error["details"] = [{"loc": [location, field_name], "msg": message, "type": code}]
+    return HttpResponse(status_code, {"error": error})
 
 
 def _parse_idempotency_key(raw: str | None) -> str:
