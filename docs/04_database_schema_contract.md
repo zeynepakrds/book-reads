@@ -25,7 +25,7 @@ Bu sözleşme, XP, seviye, streak ve freeze kurallarının PostgreSQL'de nasıl 
 | XP dökümü | `reading_logs` tablosuna sütun ekleme | Ayrı **`gamification_reading_events`** tablosu; backend'in `reading_logs` tablosuna dokunulmaz |
 | Yanıt | iç içe `xp_summary` / `gamification_state` | İç içe alanlar **ve** ön yüz için düz alanlar (`earned_xp`, `new_streak`, `leveled_up`, `xp_to_next_level`) |
 | Tekrar (idempotency) | ilk yanıt aynen döner | Aynı anahtar + farklı gövde → `409`; yanıt `Idempotent-Replayed: true` başlığıyla işaretlenir |
-| Hata gövdesi | tanımsız | `{"status": "error", "error": {"code", "message", "field"}}` |
+| Hata gövdesi | tanımsız | `{"error": {"code", "message", "details": [{"loc", "msg", "type"}]}}` (`docs/06` Bölüm 3.7 ile uyumlu) |
 
 ---
 
@@ -171,7 +171,7 @@ Aynı `Idempotency-Key` ile aynı gövde tekrar gelirse **yeni XP verilmez**; il
 | 422 | `validation_error` | Gövde nesne değil, alan eksik/fazla, `pages_read` aralık dışı, UUID geçersiz |
 | 422 | `pages_exceed_book_length` | Kullanıcının bu kitaptaki toplam sayfası kitabın sayfasını aşıyor |
 
-Gövde: `{"status": "error", "error": {"code": "...", "message": "...", "field": "..."}}`. Beklenmeyen hatalar yutulmaz (çerçeve `500` döner ve loglar); işlem geri alındığı için veri değişmez.
+Gövde (`docs/06` Bölüm 3.7 ile uyumlu): `{"error": {"code": "...", "message": "...", "details": [{"loc": ["body" | "header", "<alan>"], "msg": "...", "type": "..."}]}}` (alan yoksa `details` bulunmaz). Beklenmeyen hatalar yutulmaz (çerçeve `500` döner ve loglar); işlem geri alındığı için veri değişmez.
 
 ---
 
