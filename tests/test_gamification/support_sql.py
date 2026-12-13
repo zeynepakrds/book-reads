@@ -61,7 +61,7 @@ CREATE TABLE streak_events (
 CREATE TABLE gamification_reading_events (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    book_id TEXT NOT NULL,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
     reading_log_id TEXT NULL,
     idempotency_key TEXT NOT NULL,
     effective_date TEXT NOT NULL,
@@ -80,7 +80,7 @@ CREATE TABLE gamification_reading_events (
 CREATE TABLE user_completed_books (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    book_id TEXT NOT NULL,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
     book_pages INTEGER NOT NULL CHECK (book_pages > 0),
     awarded_xp INTEGER NOT NULL CHECK (awarded_xp >= 0),
     completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -161,7 +161,7 @@ class SqlEnv(Env):
              record.freeze_credits, None if settled is None else settled.isoformat()))
 
     def seed_book(self, book_id: str = BOOK_1, pages: int = 1000) -> None:
-        self.execute("INSERT OR REPLACE INTO books (id, page_count) VALUES (?, ?)", (book_id, pages))
+        self.execute("INSERT INTO books (id, page_count) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET page_count = excluded.page_count", (book_id, pages))
 
     def update_user(self, user_id: str, **fields: Any) -> None:
         for name, value in fields.items():
