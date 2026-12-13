@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS streak_events (
 CREATE TABLE IF NOT EXISTS gamification_reading_events (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    book_id UUID NOT NULL,
+    book_id UUID NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
     reading_log_id UUID NULL,
     idempotency_key UUID NOT NULL,
     effective_date DATE NOT NULL,
@@ -78,7 +78,7 @@ CREATE INDEX IF NOT EXISTS idx_reading_events_user_book ON gamification_reading_
 CREATE TABLE IF NOT EXISTS user_completed_books (
     id BIGSERIAL PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    book_id UUID NOT NULL,
+    book_id UUID NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
     book_pages INTEGER NOT NULL CHECK (book_pages > 0),
     awarded_xp INTEGER NOT NULL CHECK (awarded_xp >= 0),
     completed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
