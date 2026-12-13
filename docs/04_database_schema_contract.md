@@ -6,7 +6,7 @@
 **Durum:** İncelemeye Hazır (Taslak) — Veritabanı ve Backend ekiplerinin onayını bekliyor  
 **Referans kod:** `app/core/gamification/` (kurallar), `app/services/gamification/` (servis ve depo), `app/api/v1/` (HTTP)  
 **Şema:** `db/migrations/005_gamification.sql`  
-**Entegrasyon adımları:** `docs/11_backend_integration_guide.md`  
+**Entegrasyon adımları:** `docs/12_backend_integration_guide.md`  
 **Kuralların matematiksel tanımı:** `docs/03_mathematical_modeling.md`  
 
 ---
@@ -63,6 +63,7 @@ Ayrıntılı DDL: `db/migrations/005_gamification.sql` (tekrar çalıştırılab
 * **Snapshot'lar:** `daily_target_snapshot` ve `streak_before`, günün **ilk** isteğinde sabitlenir. Gün içinde hedefi değiştirmek bonusu etkilemez; yeni hedef ertesi gün geçerlidir.
 * **`qualified`:** günün toplamı 10 sayfaya ulaştığında `TRUE` olur ve geri dönmez.
 * **Kitap ilerlemesi:** Bir kitaptaki toplam sayfa, `gamification_reading_events` içinden hesaplanır; kitap katalogdaki sayfa sayısına tam ulaşınca bitmiş sayılır.
+* **Kitap bağlantıları:** `gamification_reading_events.book_id` ve `user_completed_books.book_id` alanları `REFERENCES books(id) ON DELETE RESTRICT` kısıtına sahiptir. Katalogda bulunmayan kitaplar için kayıt oluşturulamaz; bu tablolarda referansı bulunan kitaplar silinemez. Şema kurulmadan önce `users(id UUID)` ve `books(id UUID)` tabloları mevcut olmalıdır.
 * **Kitap sayfa sayısı** `books` tablosundan (varsayılan `books.page_count`) okunur; istemciden asla alınmaz. Sütun adları farklıysa `SqlNames` ile bildirilir.
 
 ---
@@ -211,4 +212,4 @@ Tüm XP değerleri tam sayıdır ve **aşağı yuvarlanır**; `float`, `round()`
 * İstek hızı sınırlaması (rate limiting) Backend ekibiyle belirlenmelidir; günlük 200 XP tavanı tek başına yeterli koruma sayılmamalıdır.
 * Liderlik tablosu sıralama kuralları (eşitlik bozma) belirlenmemiştir.
 * Seviye unvanları `docs/01_xp_and_levels.md` Bölüm 3.2'de tanımlıdır (Level 1–10); API yalnızca sayısal seviyeyi döner, unvan eşlemesi istemcide yapılır. Level 11 ve üstü için unvan tanımsızdır.
-* PostgreSQL üzerinde gerçek bir veritabanıyla çalıştırma bu çalışmada yapılamamıştır; SQL, SQLite'ta test edilmiş ve PostgreSQL lehçe çevirisi sahte bağlantıyla doğrulanmıştır (bkz. `docs/11_backend_integration_guide.md`, Bölüm 7).
+* PostgreSQL üzerinde gerçek bir veritabanıyla çalıştırma bu çalışmada yapılamamıştır; SQL, SQLite'ta test edilmiş ve PostgreSQL lehçe çevirisi sahte bağlantıyla doğrulanmıştır (bkz. `docs/12_backend_integration_guide.md`, Bölüm 7).
