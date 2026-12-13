@@ -66,8 +66,10 @@ Tüm endpoint'ler kullanıcı girişi gerektirir.
 
 GET /api/v1/users/me/books
 
-Opsiyonel sorgu parametresi:
+Opsiyonel sorgu parametreleri:
 - status: want, reading veya read
+- limit: Varsayılan 20, geçerli aralık 1–100.
+- offset: Varsayılan 0, sıfır veya pozitif tam sayı.
 
 Yanıt:
 - Kullanıcının rafındaki kitaplar döndürülür.
@@ -102,13 +104,40 @@ Kurallar:
 
 ## 5. API Yanıtları ve Hatalar
 
+
 ### GET /api/v1/users/me/books
 
 Başarılı yanıt: 200 OK
 
-- Kullanıcının rafındaki kitaplar listelenir.
-- `status` parametresi verilirse yalnızca o durumdaki kitaplar döner.
-- Kullanıcının rafı boşsa boş liste döner.
+- Kullanıcının kendi rafındaki kitaplar listelenir.
+- `status` parametresi verilirse yalnızca ilgili durumdaki kitaplar döner.
+- Kullanıcının rafı boşsa `items` boş liste olur.
+- Yanıt `items`, `total`, `limit`, `offset` alanlarını içerir.
+- Her öğe, `docs/06` kitap kartı alanlarına ek olarak
+  `status`, `started_at`, `finished_at`, `updated_at` içerir.
+
+Örnek yanıt:
+
+```json
+{
+  "items": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "slug": "1984",
+      "title": "1984",
+      "authors": ["George Orwell"],
+      "status": "reading",
+      "started_at": "2026-12-13T10:00:00Z",
+      "finished_at": null,
+      "updated_at": "2026-12-13T10:00:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
 
 ### PUT /api/v1/users/me/books/{book_id}
 
@@ -122,7 +151,7 @@ Başarılı yanıtlar:
 {
   "book_id": "550e8400-e29b-41d4-a716-446655440000",
   "status": "reading",
-  "started_at": null,
+  "started_at": "2026-12-13T10:00:00Z",
   "finished_at": null
 }
 ```
@@ -134,6 +163,10 @@ Aynı kitap tekrar aynı durumla gönderilirse yeni kayıt oluşturulmaz.
 Başarılı yanıt: 204 No Content
 
 Yanıt gövdesi bulunmaz.
+
+- Kitap kullanıcının rafında bulunmasa bile 204 döndürülür.
+- DELETE işlemi tekrarlandığında hata oluşmaz.
+- Başka kullanıcıların raf kayıtları etkilenmez.
 
 ### Hata Kodları
 
@@ -155,21 +188,15 @@ Hata yanıtlarının biçimi `docs/06` ve `docs/10` ile aynıdır.
 - `started_at` ve `finished_at` birlikte doluysa `finished_at`, `started_at` tarihinden önce olamaz.
 - Raf durumunu değiştirmek XP kazandırmaz.
 
+
 ## 7. Ekip İncelemesinde Netleştirilecek Konular
 
-- `started_at` ve `finished_at` alanları durum
-  değişikliklerinde otomatik atanacak mı?
-- Kullanıcı rafında bulunmayan bir kitabı DELETE
-  isteğiyle kaldırmaya çalışırsa 204 mü, 404 mü dönecek?
-- GET yanıtının tam JSON yapısı mevcut kitap API
-  sözleşmesiyle uyumlu olacak şekilde belirlenecek.
-- Yetkilendirme ve hata yanıtları mevcut auth API
-  sözleşmesiyle karşılaştırılacak.
-- GET liste yanıtında `items`, `total`, `limit`, `offset`
-  yapısının kullanılması önerilir (`docs/06` ile uyum için).
-  Sayfalama davranışı ekip onayında kesinleştirilecektir.
 - Kitap doğrudan `want` durumundan `read` durumuna geçerse
   `started_at` boş mu kalacak, yoksa otomatik mi atanacak?
+- `read` durumundaki bir kitaba tekrar aynı PUT isteği
+  gönderildiğinde `finished_at` korunacak mı?
+- GET listesinin varsayılan sıralaması nasıl olacak?
+
 
 ## 8. Kimlik Doğrulama ve Yetkilendirme
 
