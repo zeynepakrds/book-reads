@@ -24,7 +24,7 @@ Bu kılavuz, oyunlaştırma çekirdeğinin mevcut FastAPI uygulamasına nasıl b
 ## 2. Beş adımda entegrasyon
 
 ### Adım 1 — Şemayı çalıştır
-`db/migrations/005_gamification.sql` dosyasını (Alembic/Flyway/elle) çalıştırın. Dosya tekrar çalıştırılabilirdir (`IF NOT EXISTS`) ve tek işlemdir. **Önkoşul:** `users(id UUID)` tablosu.
+`db/migrations/005_gamification.sql` dosyasını (Alembic/Flyway/elle) çalıştırın. Dosya tekrar çalıştırılabilirdir (`IF NOT EXISTS`) ve tek işlemdir. **Önkoşul:** `users(id UUID)` ve `books(id UUID)` tabloları önceden mevcut olmalıdır. `gamification_reading_events.book_id` ve `user_completed_books.book_id` alanları `REFERENCES books(id) ON DELETE RESTRICT` ile kitap kataloğuna bağlanır; ilişkili okuma veya tamamlama kaydı bulunan kitaplar silinemez.
 
 ### Adım 2 — Tablo adlarını bildir
 Kullanıcı ve kitap tablolarınız varsayılanlardan (`users.id`, `books.id`, `books.page_count`) farklıysa:
@@ -35,6 +35,8 @@ from app.services.gamification.sql_repository import SqlNames
 names = SqlNames(users_table="users", users_id="id",
                  books_table="books", books_id="id", books_pages="page_count")
 ```
+
+**Not:** `SqlNames` yalnızca depo sorgularını yapılandırır. Tablo veya kimlik sütunu adları farklıysa migration içindeki foreign key referansları da uyarlanmalıdır.
 
 ### Adım 3 — Depoyu ve servisi oluştur
 
