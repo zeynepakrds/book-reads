@@ -39,3 +39,8 @@ NIGHT_OWL_CUTOFF_HOUR: Final[int] = 3     # 00:00-02:59 okumaları bir önceki g
 # ─── Seviye ────────────────────────────────────────────────────────
 # Threshold(L) = LEVEL_XP_BASE * (L - 1)^2
 LEVEL_XP_BASE: Final[int] = 100
+
+# ─── Kullanıcı varsayılanları ve API sınırları ─────────────────────
+DEFAULT_TIMEZONE: Final[str] = "Europe/Istanbul"
+DEFAULT_DAILY_TARGET_PAGES: Final[int] = 20
+MAX_PAGES_PER_REQUEST: Final[int] = 1000  # tek okuma isteğinde kabul edilen en fazla sayfa
