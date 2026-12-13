@@ -42,6 +42,13 @@ Tablo adı: `user_books`
 - `book_id`, `books.id` alanına bağlıdır.
 - `(user_id, book_id)` birlikte birincil anahtardır.
 
+### Silme Kuralları
+
+- `user_id` → `users.id`: `ON DELETE CASCADE`
+  Kullanıcı silinirse ona ait raf kayıtları da silinir.
+- `book_id` → `books.id`: `ON DELETE RESTRICT`
+  Kitabın bağlı raf kayıtları varsa katalogdan silinmesi engellenir.
+
 ### İş Kuralları
 
 - Bir kullanıcı aynı kitabı rafına yalnızca bir kez ekleyebilir.
@@ -105,7 +112,9 @@ Başarılı yanıt: 200 OK
 
 ### PUT /api/v1/users/me/books/{book_id}
 
-Başarılı yanıt: 200 OK
+Başarılı yanıtlar:
+- 201 Created: Kitap kullanıcının rafına ilk kez eklendi.
+- 200 OK: Rafındaki mevcut kitabın durumu güncellendi.
 
 Örnek yanıt:
 
@@ -128,21 +137,23 @@ Yanıt gövdesi bulunmaz.
 
 ### Hata Kodları
 
-- 401 Unauthorized: Kullanıcı giriş yapmamış.
-- 404 Not Found: Kitap katalogda bulunamadı.
-- 422 Unprocessable Entity: Geçersiz okuma durumu veya veri.
+- 401 `unauthorized`: Geçerli üye oturumu bulunamadı.
+- 404 `book_not_found`: Kitap katalogda bulunamadı.
+- 422 `validation_error`: Geçersiz durum, UUID veya istek verisi.
+
+Hata yanıtlarının biçimi `docs/06` ve `docs/10` ile aynıdır.
+
 
 ## 6. Tarih Alanlarının Davranışı
 
-- `created_at`: Kayıt ilk oluşturulduğunda otomatik atanır.
-- `updated_at`: Kayıt oluşturulduğunda ve güncellendiğinde yenilenir.
-- `started_at`: Kullanıcının kitabı okumaya başladığı tarihi tutar.
-- `finished_at`: Kullanıcının kitabı bitirdiği tarihi tutar.
+- `created_at`: Kayıt oluşturulduğunda otomatik atanır.
+- `updated_at`: Kayıt oluşturulduğunda ve değiştirildiğinde güncellenir.
+- `started_at`: Kitap `reading` durumuna geçtiğinde, boşsa otomatik atanır.
+- `finished_at`: Kitap `read` durumuna geçtiğinde otomatik atanır.
+- Kitap `read` durumundan çıkarılırsa `finished_at` temizlenir (`null`).
 - Tarih alanları saat dilimi bilgisi içeren datetime türündedir.
-- `finished_at`, `started_at` tarihinden önce olamaz.
-
-Not: `started_at` ve `finished_at` alanlarının otomatik atanma
-ve temizlenme kuralları ekip incelemesinde kesinleştirilecektir.
+- `started_at` ve `finished_at` birlikte doluysa `finished_at`, `started_at` tarihinden önce olamaz.
+- Raf durumunu değiştirmek XP kazandırmaz.
 
 ## 7. Ekip İncelemesinde Netleştirilecek Konular
 
@@ -157,6 +168,8 @@ ve temizlenme kuralları ekip incelemesinde kesinleştirilecektir.
 - GET liste yanıtında `items`, `total`, `limit`, `offset`
   yapısının kullanılması önerilir (`docs/06` ile uyum için).
   Sayfalama davranışı ekip onayında kesinleştirilecektir.
+- Kitap doğrudan `want` durumundan `read` durumuna geçerse
+  `started_at` boş mu kalacak, yoksa otomatik mi atanacak?
 
 ## 8. Kimlik Doğrulama ve Yetkilendirme
 
@@ -176,7 +189,7 @@ ve temizlenme kuralları ekip incelemesinde kesinleştirilecektir.
 {
   "error": {
     "code": "unauthorized",
-    "message": "Oturum gerekli."
+    "message": "Bu işlem için giriş yapmalısın."
   }
 }
 ```
