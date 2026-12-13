@@ -176,6 +176,7 @@ class TestDatabaseConstraints:
     def test_book_completion_is_unique_and_reports_whether_a_row_was_added(self):
         with SqlEnv() as env:
             env.seed_user()
+            env.seed_book(pages=100)
             with env.repo.transaction() as tx:
                 assert tx.insert_book_completion(USER_1, BOOK_1, 100, 20) is True
                 assert tx.insert_book_completion(USER_1, BOOK_1, 100, 20) is False
