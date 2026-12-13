@@ -6,6 +6,8 @@ Bu dosya iki şemanın tablolarını ve sütunlarını, ayrıca temel kısıtlar
 """
 import re
 import sqlite3
+
+import pytest
 from pathlib import Path
 
 from app.core.gamification.constants import (
@@ -96,3 +98,32 @@ class TestSchemaMatchesCoreConstants:
                          f"pages_read BETWEEN 1 AND {MAX_PAGES_PER_REQUEST}",
                          f"freeze_credits BETWEEN 0 AND {FREEZE_CREDITS_PER_WEEK}"):
             assert fragment in SQLITE_DDL
+
+
+@pytest.mark.parametrize("table", ["gamification_reading_events", "user_completed_books"])
+def test_book_foreign_key_matches_both_schemas(table):
+    body = migration_text().split(f"CREATE TABLE IF NOT EXISTS {table} (")[1].split("\n);")[0]
+    assert re.search(r"\bbook_id\s+UUID\s+NOT NULL\s+REFERENCES\s+books\s*\(id\)\s+ON DELETE RESTRICT\b", body, re.I)
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.executescript(SQLITE_DDL)
+        assert any(row[2:5] == ("books", "book_id", "id") and row[6] == "RESTRICT"
+                   for row in connection.execute(f"PRAGMA foreign_key_list({table})"))
+        connection.execute("INSERT INTO users (id) VALUES ('u')")
+        insert = (
+            "INSERT INTO gamification_reading_events "
+            "(id, user_id, book_id, idempotency_key, effective_date, pages_read, response_snapshot) "
+            "VALUES ('e', 'u', 'b', 'k', '2026-11-20', 10, '{}')"
+            if table == "gamification_reading_events" else
+            "INSERT INTO user_completed_books (user_id, book_id, book_pages, awarded_xp) "
+            "VALUES ('u', 'b', 100, 20)"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            connection.execute(insert)
+        connection.execute("INSERT INTO books (id, page_count) VALUES ('b', 100)")
+        connection.execute(insert)
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            connection.execute("DELETE FROM books WHERE id = 'b'")
+    finally:
+        connection.close()
