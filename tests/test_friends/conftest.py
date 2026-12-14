@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import SlidingWindowLimiter
+
 from tests.test_books.conftest import *  # noqa: F401,F403  (veritabanı ve uygulama donanımı)
 from tests.test_books.conftest import _pg_engine  # noqa: F401  (``*`` alt çizgiyle başlayanı almaz)
 
@@ -41,7 +43,12 @@ def member_factory(client: TestClient, engine: Engine) -> Iterator[Callable[[str
     Test bitince arkadaşlık kayıtlarını siler: PostgreSQL'de veritabanı testler
     arasında paylaşıldığı için (bkz. ``tests/test_books/conftest.py``) kalan
     satırlar sonraki testi etkilerdi.
+
+    Kayıt hız sınırı kapatılır: bazı testler onlarca üye oluşturur ve sınır
+    (saatte 10 kayıt/IP) burada sınanan davranışın parçası değildir; kendi
+    testleri ``tests/test_books/test_auth_api.py`` içindedir.
     """
+    client.app.state.login_limiters.register_ip = SlidingWindowLimiter(0, 60)
 
     def make(username: str) -> Member:
         body = {
