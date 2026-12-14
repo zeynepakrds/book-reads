@@ -148,3 +148,13 @@ class TestEngelKaldirma:
 
     def test_olmayan_kullanicinin_engeli_404(self, client: TestClient, ayse: Member) -> None:
         assert client.delete("/api/v1/friends/blocks/kimseyok", headers=ayse.auth).status_code == 404
+
+
+def test_beni_engelleyeni_engellemeye_calisinca_409(
+    client: TestClient, ayse: Member, mert: Member
+) -> None:
+    block(client, ayse, "mert")
+    # Karşı tarafın engeli devralınmaz: sonuç ikimiz için de aynı (iletişim kapalı).
+    res = block(client, mert, "ayse")
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "already_blocked"
