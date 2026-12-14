@@ -189,13 +189,23 @@ Hata yanıtlarının biçimi `docs/06` ve `docs/10` ile aynıdır.
 - Raf durumunu değiştirmek XP kazandırmaz.
 
 
-## 7. Ekip İncelemesinde Netleştirilecek Konular
+
+## 7. Ekip Tarafından Netleştirilen Kararlar
 
 - Kitap doğrudan `want` durumundan `read` durumuna geçerse
-  `started_at` boş mu kalacak, yoksa otomatik mi atanacak?
-- `read` durumundaki bir kitaba tekrar aynı PUT isteği
-  gönderildiğinde `finished_at` korunacak mı?
-- GET listesinin varsayılan sıralaması nasıl olacak?
+  `started_at` NULL kalır.
+- Tarih kısıtı yalnızca iki alan da doluysa uygulanır:
+  `started_at IS NULL OR finished_at >= started_at`.
+- `read` durumundaki kitaba aynı PUT isteği tekrar gönderilirse
+  `finished_at` ve `updated_at` değiştirilmez.
+  API mevcut kaydı 200 OK ile döndürür.
+- GET listesi varsayılan olarak `updated_at DESC` sıralanır.
+  Eşitlik durumunda `book_id` ikinci sıralama anahtarıdır.
+- Okuma kaydıyla bitirilen kitap raf üzerinde otomatik olarak
+  `read` durumuna geçer. Bu bağlantı A1'de değil,
+  gamification entegrasyon PR'ında uygulanacaktır.
+- Raf durumunu değiştirmek tek başına XP kazandırmaz.
+
 
 
 ## 8. Kimlik Doğrulama ve Yetkilendirme
