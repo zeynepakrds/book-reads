@@ -1,26 +1,19 @@
 """Kullanıcıların kişisel okuma rafları API'si."""
 
+from datetime import datetime, timezone
 from typing import Annotated
-
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from fastapi import Query
-from sqlalchemy import func, select
-
-from app.db.models import Book
-from app.db.reading_shelves import UserBook
-from app.api.deps import current_member, get_session
-from app.api.errors import CatalogError
-from app.db.users import User, UserSession
-
 from uuid import UUID
 
-from fastapi import Response
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
+from app.api.deps import current_member, get_session
+from app.api.errors import CatalogError
 from app.api.reading_shelves_schemas import ReadingShelfUpdate
-
-from datetime import datetime, timezone
-
+from app.db.models import Book
+from app.db.reading_shelves import UserBook
+from app.db.users import User, UserSession
 
 router = APIRouter(
     prefix="/api/v1/users/me/books",
