@@ -18,6 +18,7 @@ from sqlalchemy import Engine, text
 from app.api.auth import LoginLimiters, admin_router, auth_router, users_router
 from app.api.books import router as books_router
 from app.api.errors import install_error_handlers
+from app.api.friends import router as friends_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
 from app.core.rate_limit import SlidingWindowLimiter, parse_networks
@@ -76,6 +77,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(users_router)
     app.include_router(admin_router)
+    app.include_router(friends_router)
 
     @app.get("/health", tags=["system"], summary="Sağlık kontrolü")
     def health() -> dict:
