@@ -249,7 +249,7 @@ def respond_request(
 
     Reddedilen istek silinir (geçmiş tutulmaz) ve ``None`` döner.
     """
-    row = _row_for(session, me, friendship_id)
+    row = _row_for(session, me.id, friendship_id)
     if row is None or row.status != "pending" or row.requester_id == me.id:
         raise _request_not_found()
 
@@ -268,7 +268,7 @@ def respond_request(
 
 def cancel_request(session: Session, me: User, friendship_id: uuid.UUID) -> None:
     """Gönderdiğin bekleyen isteği geri çeker."""
-    row = _row_for(session, me, friendship_id)
+    row = _row_for(session, me.id, friendship_id)
     if row is None or row.status != "pending" or row.requester_id != me.id:
         raise _request_not_found()
     session.delete(row)
@@ -277,7 +277,7 @@ def cancel_request(session: Session, me: User, friendship_id: uuid.UUID) -> None
 
 def remove_friend(session: Session, me: User, friendship_id: uuid.UUID) -> None:
     """Arkadaşlıktan çıkar. İki taraftan biri yapabilir."""
-    row = _row_for(session, me, friendship_id)
+    row = _row_for(session, me.id, friendship_id)
     if row is None or row.status != "accepted":
         raise _friendship_not_found()
     session.delete(row)
