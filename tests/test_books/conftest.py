@@ -28,6 +28,16 @@ from tests.test_books.helpers import FakeGoogle
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_TOKEN = "test-admin-token"
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+#: Silme sırası: önce yabancı anahtarla bağlı tablolar.
+GAMIFICATION_TABLES = (
+    "user_completed_quizzes",
+    "user_completed_books",
+    "gamification_reading_events",
+    "streak_events",
+    "user_daily_progress",
+    "user_gamification",
+)
+DATA_TABLES = (*GAMIFICATION_TABLES, "user_sessions", "users", "books")
 
 
 def alembic_config(url: str) -> Config:
@@ -47,7 +57,7 @@ def _pg_engine() -> Iterator[Engine | None]:
         return
     engine = make_engine(TEST_DATABASE_URL)
     with engine.begin() as conn:
-        for table in ("user_sessions", "users", "books", "alembic_version"):
+        for table in (*DATA_TABLES, "alembic_version"):
             conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
     command.upgrade(alembic_config(TEST_DATABASE_URL), "head")
     yield engine
@@ -65,7 +75,7 @@ def engine(_pg_engine: Engine | None, db_url: str) -> Iterator[Engine]:
     if _pg_engine is not None:
         yield _pg_engine
         with _pg_engine.begin() as conn:
-            for table in ("user_sessions", "users", "books"):
+            for table in DATA_TABLES:
                 conn.execute(text(f"DELETE FROM {table}"))
         return
     command.upgrade(alembic_config(db_url), "head")

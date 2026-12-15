@@ -44,6 +44,8 @@ class Settings:
     google_search_global_per_minute: int = 60
     #: ``X-Forwarded-For`` başlığına güvenilecek vekil sunucular (ör. Next.js sunucusunun IP'si).
     trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1")
+    #: ``POST /api/v1/reading-logs`` için üye başına dakikalık sınır. 0: kapalı.
+    reading_logs_per_minute: int = 30
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -58,6 +60,7 @@ class Settings:
             ),
             trusted_proxies=tuple(_csv(os.environ.get("TRUSTED_PROXIES")))
             or ("127.0.0.1", "::1"),
+            reading_logs_per_minute=_int(os.environ.get("READING_LOGS_PER_MINUTE"), 30),
         )
 
 
