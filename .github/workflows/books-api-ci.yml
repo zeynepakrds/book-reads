@@ -117,4 +117,6 @@ jobs:
           python -m app.scripts.seed_books
           alembic downgrade base
       - name: Run tests
-        run: python -m pytest tests/test_books tests/test_reading_shelves -ra -W ignore::DeprecationWarning
+        run: |
+          python -m pytest tests/test_books -ra -W ignore::DeprecationWarning
+          python -m pytest tests/test_reading_shelves -ra -W ignore::DeprecationWarning
