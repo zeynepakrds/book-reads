@@ -10,9 +10,22 @@ import os
 import sys
 
 import app.core.gamification as gamification
-from app.core.gamification import constants, level_engine, streak_engine, xp_engine
+from app.core.gamification import (
+    badge_evaluator,
+    constants,
+    level_engine,
+    streak_engine,
+    xp_engine,
+)
 
-MODULES = [constants, xp_engine, streak_engine, level_engine, gamification]
+MODULES = [
+    constants,
+    xp_engine,
+    streak_engine,
+    level_engine,
+    badge_evaluator,
+    gamification,
+]
 PACKAGE_DIR = os.path.dirname(gamification.__file__)
 
 
