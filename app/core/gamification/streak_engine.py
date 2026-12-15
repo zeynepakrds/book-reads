@@ -23,7 +23,6 @@ Sorumlu: Matematik Ekibi
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import List, Optional, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .constants import (
@@ -56,7 +55,7 @@ class StreakState:
     current_streak: int = 0
     longest_streak: int = 0
     freeze_credits: int = FREEZE_CREDITS_PER_WEEK
-    settled_through: Optional[date] = None
+    settled_through: date | None = None
 
 
 @dataclass(frozen=True)
@@ -77,8 +76,8 @@ class StreakUpdate:
 
     state: StreakState
     today_action: StreakAction            # bugünün etkisi: INCREASE veya KEEP
-    freeze_days: Tuple[date, ...]         # geriye dönük işlenen günlerde freeze harcananlar
-    reset_days: Tuple[date, ...]          # geriye dönük işlenen günlerde serinin sıfırlandığı günler
+    freeze_days: tuple[date, ...]         # geriye dönük işlenen günlerde freeze harcananlar
+    reset_days: tuple[date, ...]          # geriye dönük işlenen günlerde serinin sıfırlandığı günler
     is_extended: bool                     # bu istek streak'i artırdı mı
     freeze_credits_available: int         # bugün için kullanılabilir freeze kredisi
 
@@ -117,6 +116,31 @@ def _classify(qualified: bool, freeze_used: bool, broken: bool) -> StreakAction:
     return StreakAction.KEEP
 
 
+def _validate_day_inputs(state: StreakState, day: date, freeze_per_week: int) -> None:
+    """`process_day` girdilerini doğrular."""
+    if freeze_per_week < 0:
+        raise ValueError("Haftalık freeze kredisi negatif olamaz.")
+    if state.settled_through is not None and day != state.settled_through + timedelta(days=1):
+        raise ValueError("Günler sırayla işlenmelidir (settled_through + 1).")
+
+
+def _apply_day_rule(
+    streak: int,
+    longest: int,
+    credits: int,
+    qualified: bool,
+) -> tuple[int, int, int, bool, bool]:
+    """Tek günün streak, freeze ve kırılma kuralını uygular."""
+    if qualified:
+        new_streak = streak + 1
+        return new_streak, max(longest, new_streak), credits, False, False
+    if streak > 0 and credits > 0:
+        return streak, longest, credits - 1, True, False
+    if streak > 0:
+        return 0, longest, credits, False, True
+    return streak, longest, credits, False, False
+
+
 def process_day(
     state: StreakState,
     day: date,
@@ -138,37 +162,23 @@ def process_day(
     Raises:
         ValueError: freeze_per_week negatifse veya gün sırayla işlenmiyorsa.
     """
-    if freeze_per_week < 0:
-        raise ValueError("Haftalık freeze kredisi negatif olamaz.")
-    if state.settled_through is not None and day != state.settled_through + timedelta(days=1):
-        raise ValueError("Günler sırayla işlenmelidir (settled_through + 1).")
-
+    _validate_day_inputs(state, day, freeze_per_week)
     credits = freeze_per_week if day.weekday() == MONDAY else state.freeze_credits
-    streak = state.current_streak
-    longest = state.longest_streak
-    freeze_used = False
-    broken = False
-
-    if qualified:
-        streak += 1
-        longest = max(longest, streak)
-    elif streak > 0 and credits > 0:
-        credits -= 1
-        freeze_used = True
-    elif streak > 0:
-        streak = 0
-        broken = True
-
+    streak, longest, credits, freeze_used, broken = _apply_day_rule(
+        state.current_streak, state.longest_streak, credits, qualified,
+    )
     new_state = StreakState(streak, longest, credits, day)
-    return DayOutcome(new_state, day, qualified, freeze_used, broken,
-                      _classify(qualified, freeze_used, broken))
+    return DayOutcome(
+        new_state, day, qualified, freeze_used, broken,
+        _classify(qualified, freeze_used, broken),
+    )
 
 
 def settle_until(
     state: StreakState,
     today: date,
     freeze_per_week: int = FREEZE_CREDITS_PER_WEEK,
-) -> Tuple[StreakState, List[DayOutcome]]:
+) -> tuple[StreakState, list[DayOutcome]]:
     """
     `today`den ÖNCEKİ, işlenmemiş tüm günleri "nitelikli değil" olarak sırayla işler.
     Bugünün kendisi işlenmez (bugün henüz bitmedi). Hiç aktivite yoksa durum değişmez.
@@ -184,7 +194,7 @@ def settle_until(
     Raises:
         ValueError: today, settled_through'dan önceyse.
     """
-    outcomes: List[DayOutcome] = []
+    outcomes: list[DayOutcome] = []
     if state.settled_through is None:
         return state, outcomes
     if today < state.settled_through:
@@ -272,7 +282,7 @@ def update_streak(
 def compute_effective_date(
     now_utc: datetime,
     timezone_name: str,
-    last_effective_date: Optional[date] = None,
+    last_effective_date: date | None = None,
     cutoff_hour: int = NIGHT_OWL_CUTOFF_HOUR,
 ) -> date:
     """
