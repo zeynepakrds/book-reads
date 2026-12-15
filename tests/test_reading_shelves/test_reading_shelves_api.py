@@ -1,8 +1,10 @@
 
 """Reading Shelves API testleri."""
 
-from fastapi.testclient import TestClient
 from uuid import UUID
+
+from fastapi.testclient import TestClient
+
 from tests.test_books.test_auth_api import bearer, register
 
 
@@ -36,6 +38,7 @@ def test_users_only_see_their_own_shelves(
     seeded,
 ):
     from sqlalchemy import select
+
     from app.db.models import Book
     from app.db.reading_shelves import UserBook
 
@@ -124,6 +127,7 @@ def test_shelves_status_filter(client: TestClient, seeded):
     for book, status in zip(
         books,
         ("want", "reading", "read"),
+        strict=True,
     ):
         seeded.add(
             UserBook(
@@ -223,6 +227,9 @@ def test_put_creates_and_updates_shelf(client: TestClient, seeded):
 
     assert first.status_code == 201
     assert first.json()["status"] == "want"
+    assert "started_at" in first.json()
+    assert "finished_at" in first.json()
+    assert "updated_at" in first.json()
 
     # Aynı kitabın raf durumunu değiştir
     second = client.put(
@@ -233,6 +240,9 @@ def test_put_creates_and_updates_shelf(client: TestClient, seeded):
 
     assert second.status_code == 200
     assert second.json()["status"] == "reading"
+    assert second.json()["started_at"] is not None
+    assert second.json()["finished_at"] is None
+    assert second.json()["updated_at"] is not None
 
     # Veritabanında yalnızca bir kayıt olmalı
     seeded.expire_all()
@@ -412,6 +422,7 @@ def test_put_book_not_found(client: TestClient):
 
 def test_put_invalid_status(client: TestClient, seeded):
     from sqlalchemy import select
+
     from app.db.models import Book
 
     user = register(client, username="gecersizdurum")
@@ -482,6 +493,7 @@ def test_delete_shelf_is_idempotent(client: TestClient, seeded):
 
 def test_delete_does_not_affect_other_users(client: TestClient, seeded):
     from sqlalchemy import select
+
     from app.db.models import Book
 
     zeynep = register(client, username="zeynepsil")

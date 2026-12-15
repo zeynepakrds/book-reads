@@ -6,7 +6,6 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import Base
-from app.db.reading_shelves import UserBook
 
 
 @pytest.fixture

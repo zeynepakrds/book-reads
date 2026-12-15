@@ -8,6 +8,7 @@ on:
       - "!app/core/gamification/**"
       - "migrations/**"
       - "tests/test_books/**"
+      - "tests/test_reading_shelves/**"
       - "web/lib/data/books.ts"
       - "web/lib/types.ts"
       - "web/lib/settings.ts"
@@ -24,6 +25,7 @@ on:
       - "!app/core/gamification/**"
       - "migrations/**"
       - "tests/test_books/**"
+      - "tests/test_reading_shelves/**"
       - "web/lib/data/books.ts"
       - "web/lib/types.ts"
       - "web/lib/settings.ts"
@@ -43,7 +45,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BOOKS_PATHS: app/core/books app/core/auth app/core/rate_limit.py app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books
+  BOOKS_PATHS: app/core/books app/core/auth app/core/rate_limit.py app/api app/db app/services app/scripts app/main.py app/config.py migrations tests/test_books tests/test_reading_shelves
 
 jobs:
   lint:
@@ -74,7 +76,7 @@ jobs:
       - run: python -m pip install --upgrade pip -r requirements-dev.txt
       - name: Run tests
         run: >
-          python -m pytest tests/test_books -ra
+          python -m pytest tests/test_books tests/test_reading_shelves -ra
           -W ignore::DeprecationWarning
           --cov=app.core.books --cov=app.core.auth --cov=app.core.rate_limit --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
           --cov-report=term-missing
@@ -115,4 +117,4 @@ jobs:
           python -m app.scripts.seed_books
           alembic downgrade base
       - name: Run tests
-        run: python -m pytest tests/test_books -ra -W ignore::DeprecationWarning
+        run: python -m pytest tests/test_books tests/test_reading_shelves -ra -W ignore::DeprecationWarning

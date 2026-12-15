@@ -124,6 +124,9 @@ def update_my_book(
             return {
                 "book_id": str(book_id),
                 "status": shelf.status,
+                "started_at": shelf.started_at,
+                "finished_at": shelf.finished_at,
+                "updated_at": shelf.updated_at,
             }
 
         now = datetime.now(timezone.utc)
@@ -143,7 +146,12 @@ def update_my_book(
     return {
         "book_id": str(book_id),
         "status": shelf.status,
-    }
+        "started_at": shelf.started_at,
+        "finished_at": shelf.finished_at,
+        "updated_at": shelf.updated_at,
+        }
+
+
 
 @router.delete("/{book_id}", status_code=204)
 def delete_my_book(
