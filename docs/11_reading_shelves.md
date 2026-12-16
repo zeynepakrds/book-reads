@@ -201,9 +201,11 @@ Hata yanıtlarının biçimi `docs/06` ve `docs/10` ile aynıdır.
   API mevcut kaydı 200 OK ile döndürür.
 - GET listesi varsayılan olarak `updated_at DESC` sıralanır.
   Eşitlik durumunda `book_id` ikinci sıralama anahtarıdır.
-- Okuma kaydıyla bitirilen kitap raf üzerinde otomatik olarak
-  `read` durumuna geçer. Bu bağlantı A1'de değil,
-  gamification entegrasyon PR'ında uygulanacaktır.
+- Okuma kaydı eklendiğinde raf durumu A2 Reading Logs kapsamında
+  otomatik güncellenecektir. Kitap rafta yoksa veya `want`
+  durumundaysa `reading` durumuna geçer. Kitap tamamlandığında
+  raf durumu `read` olur. Bu entegrasyon A1 ve gamification
+  PR'larının dışında, A2 geliştirmesinde uygulanacaktır.
 - Raf durumunu değiştirmek tek başına XP kazandırmaz.
 
 
