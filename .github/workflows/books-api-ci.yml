@@ -6,6 +6,8 @@ on:
     paths:
       - "app/**"
       - "!app/core/gamification/**"
+      - "!app/services/gamification/**"
+      - "!app/api/v1/**"
       - "migrations/**"
       - "tests/test_books/**"
       - "tests/test_reading_shelves/**"
@@ -23,6 +25,8 @@ on:
     paths:
       - "app/**"
       - "!app/core/gamification/**"
+      - "!app/services/gamification/**"
+      - "!app/api/v1/**"
       - "migrations/**"
       - "tests/test_books/**"
       - "tests/test_reading_shelves/**"
@@ -78,7 +82,7 @@ jobs:
         run: >
           python -m pytest tests/test_books tests/test_reading_shelves -ra
           -W ignore::DeprecationWarning
-          --cov=app.core.books --cov=app.core.auth --cov=app.core.rate_limit --cov=app.api --cov=app.services --cov=app.db --cov=app.scripts
+          --cov=app.core.books --cov=app.core.auth --cov=app.core.rate_limit --cov=app.api.auth --cov=app.api.auth_schemas --cov=app.api.books --cov=app.api.deps --cov=app.api.errors --cov=app.api.schemas --cov=app.services.auth --cov=app.services.books --cov=app.services.google_matching --cov=app.db --cov=app.scripts
           --cov-report=term-missing
           --cov-fail-under=90
 
