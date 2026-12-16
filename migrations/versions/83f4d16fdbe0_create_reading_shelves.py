@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = '83f4d16fdbe0'
-down_revision = '0003_users_and_sessions'
+down_revision = "0004_gamification"
 branch_labels = None
 depends_on = None
 
