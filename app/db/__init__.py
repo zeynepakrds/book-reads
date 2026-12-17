@@ -2,6 +2,15 @@
 
 from app.db.base import Base, make_engine, make_session_factory
 from app.db.models import Book
+from app.db.reading_shelves import UserBook
 from app.db.users import User, UserSession
 
-__all__ = ["Base", "Book", "User", "UserSession", "make_engine", "make_session_factory"]
+__all__ = [
+    "Base",
+    "Book",
+    "User",
+    "UserBook",
+    "UserSession",
+    "make_engine",
+    "make_session_factory"
+]
