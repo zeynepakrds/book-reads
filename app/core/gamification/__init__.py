@@ -7,12 +7,24 @@ kütüphaneyi kullanır. Backend bu paketi doğrudan çağırır:
     from app.core.gamification import calculate_reading_xp, update_streak, calculate_level
 
 Modüller:
-    constants      oyun ekonomisi sabitleri (7. haftada YAML'a taşınacak)
-    xp_engine      okuma / kitap / quiz XP hesapları
-    streak_engine  streak, freeze ve gün sınırı (effective_date) kuralları
-    level_engine   XP -> seviye, ilerleme yüzdesi, seviye atlama
-    simulator      kullanıcı davranış simülatörü ve Monte Carlo analizi
+    constants        oyun ekonomisi sabitleri (7. haftada YAML'a taşınacak)
+    xp_engine        okuma / kitap / quiz XP hesapları
+    streak_engine    streak, freeze ve gün sınırı (effective_date) kuralları
+    level_engine     XP -> seviye, ilerleme yüzdesi, seviye atlama
+    badge_evaluator  rozet (badge) kuralları ve ilerleme değerlendirmesi
+    simulator        kullanıcı davranış simülatörü ve Monte Carlo analizi
 """
+from .badge_evaluator import (
+    BADGE_CATALOG,
+    BadgeCategory,
+    BadgeDefinition,
+    BadgeEvaluation,
+    BadgeMetrics,
+    BadgeProgress,
+    calculate_badge_progress,
+    evaluate_badges,
+    get_badge_by_code,
+)
 from .level_engine import (
     LevelProgress,
     calculate_level,
@@ -45,6 +57,12 @@ from .xp_engine import (
 )
 
 __all__ = [
+    "BADGE_CATALOG",
+    "BadgeCategory",
+    "BadgeDefinition",
+    "BadgeEvaluation",
+    "BadgeMetrics",
+    "BadgeProgress",
     "DayOutcome",
     "LevelProgress",
     "ReadingXP",
@@ -52,6 +70,7 @@ __all__ = [
     "StreakState",
     "StreakUpdate",
     "available_freeze_credits",
+    "calculate_badge_progress",
     "calculate_book_completion_xp",
     "calculate_level",
     "calculate_quiz_xp",
@@ -62,6 +81,8 @@ __all__ = [
     "daily_streak_bonus",
     "daily_target_bonus",
     "did_level_up",
+    "evaluate_badges",
+    "get_badge_by_code",
     "level_threshold",
     "levels_gained",
     "marginal_level_cost",
