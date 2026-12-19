@@ -19,32 +19,24 @@ This project is being developed by a team of seven students as part of the AI-Ba
 
 Our goal is to build a website that encourages consistent reading habits by combining book tracking with XP, reading streaks, personal goals, and book quizzes.
 
-## Planned Features
+## Features
 
-- Search for books using Google Books API
-- Organize books into reading lists
-- Track reading progress
-- Earn XP through reading activities
-- Maintain daily or weekly reading streaks
-- Complete book-related quizzes
-- View personal reading statistics
+- Book catalog and Google Books search/import (backend API)
+- Accounts and sessions; reading shelves; reading logs with XP, streaks and badges (backend API)
+- Book summaries, comments, quizzes, duels, leaderboard and friends (web app)
 
-These features are planned and will be developed incrementally.
-
-## Proposed Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Python / FastAPI |
-| Frontend | React (under consideration) |
-| Database | PostgreSQL |
+| Backend | Python / FastAPI, SQLAlchemy, Alembic |
+| Frontend | Next.js 15, React 19, TypeScript (`web/`) |
+| Database | PostgreSQL or SQLite (backend); JSON file (web, temporary) |
 | External API | Google Books API |
 | Frontend Tooling | Node.js + npm |
-| Testing | pytest and frontend testing tools |
+| Testing | pytest; end-to-end script for the web app |
 | Code Quality | SonarQube Cloud ([report](https://sonarcloud.io/summary/overall?id=zeynepakrds_book-reads)), ruff |
 | Collaboration | GitHub Issues, Pull Requests, GitHub Actions |
-
-The final platform and architecture will be decided by the team.
 
 ## Team Workflow
 
@@ -57,11 +49,25 @@ The final platform and architecture will be decided by the team.
 
 ## Development Status
 
-The project is currently in its planning and initial setup phase. The backend API for the book catalog, Google Books integration and user accounts is available (see [Backend API](#backend-api)).
+The backend API (see [Backend API](#backend-api)) and the web application are both available. The web application lives in [`web/`](web/); run `npm install` and `npm run dev` **inside `web/`**, see [web/README.md](web/README.md).
 
-The web application lives in the [`web/`](web/) folder (Next.js). Run `npm install` and `npm run dev` **inside `web/`**; see [web/README.md](web/README.md).
+**Known gap:** the web app does not call the backend API yet. It keeps its own data in a JSON file, so accounts, XP and friends are not shared between the two.
 
-Architecture decisions, installation instructions, test results, and screenshots will be added as the project evolves.
+## AI Tools
+
+| Tool | Used for |
+|---|---|
+| Claude Code | Web application and friends system |
+| Antigravity (Gemini) | Gamification core |
+| ChatGPT | Reading shelves; see the [AI development log](docs/AI_DEVELOPMENT_LOG.md) |
+
+## Challenges and Solutions
+
+| Challenge | Solution |
+|---|---|
+| Web and Python used different level formulas | Both now use `100 * (L - 1)^2` |
+| Replaying a quiz multiplied XP | A question earns XP only the first time it is answered |
+| A broken streak was still displayed | The web app shows 0 once a day is missed |
 
 ## Backend API
 

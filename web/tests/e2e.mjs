@@ -182,6 +182,15 @@ for (let i = 1; i < qids.length; i++) {
 const xp = Number((last.match(/"xpGained":(\d+)/) ?? [])[1]);
 ok(last.includes('"done":true') && xp > 0, `Tur bitti, hesaba +${xp} XP yazıldı`);
 ok(last.includes('"id":"ilk-sayfa"') && last.includes('"id":"kusursuz"'), "Rozetler sunucuda verildi");
+// Aynı kitabı yeniden çözmek XP vermemeli.
+const replay = await callAction("startQuiz", ["simyaci", "tek"], jar);
+const replayId = (replay.match(/"attemptId":"(t-[0-9a-f]{12})"/) ?? [])[1];
+let replayLast = "";
+for (let i = 0; i < qids.length; i++) {
+  if (i > 0) await callAction("nextQuestion", [replayId], jar);
+  replayLast = await callAction("answerQuestion", [replayId, qids[i], correct[qids[i]]], jar);
+}
+ok(replayLast.includes('"done":true') && replayLast.includes('"xpGained":0'), "Aynı sorular tekrar çözülünce XP eklenmedi");
 const profile = strip(await (await fetch(`${BASE}/profil`, { headers: { Cookie: jar } })).text());
 ok(profile.includes(`@${USER}`) && profile.includes("Kusursuz"), "Profil gerçek üye verisini gösteriyor");
 ok((await (await fetch(`${BASE}/siralama`)).text()).includes(USER), "Üye sıralamada görünüyor");
