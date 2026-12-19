@@ -9,6 +9,7 @@
 [![Reliability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
 [![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=coverage)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+![Friends CI](https://github.com/zeynepakrds/book-reads/actions/workflows/friends-ci.yml/badge.svg)
 
 BookReads is a Goodreads-inspired reading tracker with gamification features.
 
@@ -69,6 +70,7 @@ The FastAPI backend lives in [`app/`](app/) and provides:
 - **Book catalog:** list, detail (UUID or slug), Turkish-aware search, admin create/edit and import from Google Books
 - **Google Books:** search, import, catalog matching and a search rate limit
 - **User accounts:** registration, login, sessions, profile and a separate admin login (`users.role`)
+- **Friends:** requests (send, accept, decline, cancel), friend list, user search and blocking
 
 Run it locally from the repository root (Python 3.10+):
 
@@ -89,6 +91,31 @@ Settings come from environment variables; see [`.env.example`](.env.example). Do
 | [docs/08](docs/08_books_backend.md) | Setup, environment variables, notes for the web and gamification teams |
 | [docs/09](docs/09_users_and_auth_proposal.md) | Users table and authentication options (decisions D1–D5) |
 | [docs/10](docs/10_users_auth_api.md) | User and session API, migrating web users |
+| [docs/13](docs/13_friends_api.md) | Friends API contract: data model, rules and endpoints |
+| [docs/14](docs/14_friends_ai_log.md) | How AI tools were used in the friends module |
+
+## Gamification Engine
+
+The pure-Python gamification core lives in [`app/core/gamification/`](app/core/gamification/) (standard library only, configured via [`config/gamification.yaml`](config/gamification.yaml)) and is integrated with the FastAPI backend (`POST /api/v1/reading-logs`) and PostgreSQL/SQLite persistence (`app/services/gamification/`):
+
+- **XP & Anti-Exploit:** tiered diminishing returns (1.0 / 0.5 / 0.1 XP/page), 200 XP daily base cap, session-split invariance, daily goal bonus (+15 XP), book completion bonus (20% up to 200 XP), and quiz XP (+5 XP/correct)
+- **Streaks & Freezes:** 10-page qualification threshold, weekly non-stacking freeze credit (Monday reset), night-owl tolerance (00:00–02:59 local time), and streak multipliers (+10% / +15% / +25%)
+- **Levels & Badges:** integer quadratic level curve (`100 * (L - 1)^2`) and 8 idempotent achievement badges (`badge_evaluator.py`)
+- **Quality & Simulation:** 100% test coverage, SonarQube complexity gate (`<= 10`), and reproducible Monte Carlo simulator (`python -m app.core.gamification.simulator --all`)
+
+```bash
+python -m pytest tests/test_gamification --cov=app.core.gamification --cov=app.services.gamification --cov=app.api.v1
+```
+
+Gamification documentation (in Turkish):
+
+| Document | Content |
+|---|---|
+| [docs/01](docs/01_xp_and_levels.md) & [docs/02](docs/02_streaks_and_freezes.md) | XP, level, streak, and freeze specifications |
+| [docs/03](docs/03_mathematical_modeling.md) & [docs/04](docs/04_database_schema_contract.md) | Mathematical modeling, Monte Carlo analysis, and DB/API contract |
+| [docs/05](docs/05_edge_case_matrix.md) & [docs/12](docs/12_backend_integration_guide.md) | Edge-case matrix and backend integration guide |
+| [docs/16](docs/16_badges_and_quality_gate.md) | Badge specification and SonarQube quality gate report |
+| [docs/GAMIFICATION_FINAL_REPORT.md](docs/GAMIFICATION_FINAL_REPORT.md) | Complete 7-week final report and economy balancing summary |
 
 ## Course
 
