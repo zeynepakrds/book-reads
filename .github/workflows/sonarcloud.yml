@@ -1,0 +1,44 @@
+name: SonarCloud
+
+# Tüm projeyi SonarQube Cloud ile analiz eder ve Python test kapsamını gönderir.
+# Ayarlar: sonar-project.properties. Sonuçlar:
+# https://sonarcloud.io/project/overview?id=zeynepakrds_book-reads
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: sonarcloud-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: SonarCloud analysis
+    runs-on: ubuntu-latest
+    env:
+      # Gizli anahtar yoksa (ör. çatallanmış depodan gelen PR) tarama adımı atlanır.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Sonar, yeni kodu ve satır sahiplerini git geçmişinden okur.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: python -m pip install --only-binary :all: --require-hashes -r requirements-ci.lock
+      - name: Tests with coverage (SQLite)
+        run: >
+          python -m pytest tests -ra -W ignore::DeprecationWarning
+          --cov=app --cov=migrations --cov-report=xml
+      - name: SonarQube Cloud scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
