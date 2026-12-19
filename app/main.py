@@ -21,6 +21,7 @@ from app.api.errors import install_error_handlers
 from app.api.friends import router as friends_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
+from app.core.friends.rules import REQUEST_WINDOW, REQUESTS_PER_HOUR
 from app.core.rate_limit import SlidingWindowLimiter, parse_networks
 from app.db.base import make_engine, make_session_factory
 
@@ -63,6 +64,7 @@ def create_app(
     app.state.login_limiters = LoginLimiters()
     #: Başarısız girişten sonra bekleme (saniye, üstüne 0-0,3 sn rastgele). Testler 0 yapar.
     app.state.login_failure_delay = 0.25
+    app.state.friend_request_limiter = SlidingWindowLimiter(REQUESTS_PER_HOUR, REQUEST_WINDOW)
 
     if settings.cors_origins:
         app.add_middleware(

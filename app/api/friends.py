@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_member, get_session
@@ -24,8 +24,10 @@ from app.api.friends_schemas import (
     UsernameRequest,
 )
 from app.api.schemas import ErrorResponse
+from app.core.rate_limit import SlidingWindowLimiter
 from app.db.users import User, UserSession
 from app.services import friends as svc
+from app.services.books import CatalogError
 
 SessionDep = Annotated[Session, Depends(get_session)]
 MemberDep = Annotated[tuple[User, UserSession], Depends(current_member)]
@@ -51,6 +53,19 @@ def _request_out(entry: svc.RequestEntry) -> FriendRequestOut:
     return FriendRequestOut(
         friendship_id=entry.friendship_id, created_at=entry.created_at, **vars(entry.profile)
     )
+
+
+def _check_request_rate(request: Request, user: User) -> None:
+    """Üye başına saatlik istek sınırı (spam ve kullanıcı adı taramasına karşı)."""
+    limiter: SlidingWindowLimiter = request.app.state.friend_request_limiter
+    key = str(user.id)
+    if not limiter.hit(key):
+        raise CatalogError(
+            429,
+            "too_many_attempts",
+            "Bu saat içinde çok fazla istek gönderdin. Biraz sonra tekrar dene.",
+            headers={"Retry-After": str(max(1, limiter.retry_after(key)))},
+        )
 
 
 # --------------------------------------------------------------------------- okuma
@@ -85,8 +100,9 @@ def search(
     "/requests", status_code=status.HTTP_201_CREATED, summary="Arkadaşlık isteği gönder"
 )
 def send_request(
-    session: SessionDep, member: MemberDep, body: UsernameRequest
+    request: Request, session: SessionDep, member: MemberDep, body: UsernameRequest
 ) -> FriendsOverview:
+    _check_request_rate(request, member[0])
     svc.send_request(session, member[0], body.username)
     return list_friends(session, member)
 

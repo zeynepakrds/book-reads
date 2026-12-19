@@ -14,6 +14,9 @@ from typing import Literal
 MAX_FRIENDS = 200
 #: Aynı anda bekleyebilecek en fazla GİDEN istek sayısı.
 MAX_PENDING_OUT = 30
+#: Bir üyenin ``REQUEST_WINDOW`` saniyede gönderebileceği en fazla istek (web ile aynı).
+REQUESTS_PER_HOUR = 20
+REQUEST_WINDOW = 3600
 
 #: Kullanıcı aramasında kabul edilen en kısa ve en uzun terim.
 SEARCH_MIN = 2
