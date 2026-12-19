@@ -1,16 +1,15 @@
 """friendships tablosu (docs/13)
 
 Revision ID: 0005_friendships
-Revises: 0003_users_and_sessions
+Revises: 83f4d16fdbe0
 Create Date: 2026-12-14
 
 Tablo ``app/db/friends.py`` ile birebir aynıdır.
 
-NOT (göç sırası): bu göç ``main`` dalındaki son göçün (0003) üzerine yazıldı.
-``0004_gamification`` (PR #29) ve okuma rafları göçü de aynı noktadan türüyor;
-hangisi önce birleşirse bu dosyanın ``down_revision`` değeri o göçün kimliğiyle
-güncellenmeli, yoksa Alembic'te birden fazla "head" oluşur ve
-``alembic upgrade head`` hata verir.
+Göç sırası: 0003 → 0004_gamification → 83f4d16fdbe0 (okuma rafları) → 0005.
+Bu göç ilk olarak 0003 üzerine yazılmıştı; diğer iki göç ``main``e önce
+girdiği için zincirin sonuna taşındı. Tek "head" olması
+``alembic upgrade head`` için gereklidir.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0005_friendships"
-down_revision = "0003_users_and_sessions"
+down_revision = "83f4d16fdbe0"
 branch_labels = None
 depends_on = None
 

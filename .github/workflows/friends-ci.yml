@@ -100,8 +100,10 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: bookreads
-          POSTGRES_PASSWORD: bookreads
           POSTGRES_DB: bookreads_test
+          # Geçici test veritabanı: yalnızca bu iş için açılır, dışarıdan erişilmez.
+          # Parola yerine güven yöntemi kullanılır; böylece dosyada parola durmaz.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U bookreads"
@@ -109,7 +111,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgresql+psycopg://bookreads:bookreads@localhost:5432/bookreads_test
+      TEST_DATABASE_URL: postgresql+psycopg://bookreads@localhost:5432/bookreads_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

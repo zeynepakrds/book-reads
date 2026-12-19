@@ -159,7 +159,7 @@ Aynı senaryolar bellek içi depoda ve SQL deposunda (SQLite) çalışır.
 |---|---|
 | Çekirdek kurallar, servis, bellek deposu, denetleyici | Tam test kapsamı (birim ve entegrasyon) |
 | SQL deposu | **SQLite üzerinde gerçek SQL** (işlem, kilit, kısıtlar, rollback, eşzamanlılık) |
-| PostgreSQL lehçesi (`%s`, `FOR UPDATE`, `CAST(... AS JSONB)`) | Sahte DB-API bağlantısıyla yürütülen SQL metni doğrulandı; **gerçek PostgreSQL üzerinde çalıştırılmadı** |
-| FastAPI sarmalayıcısı | `test_api_router.py` yazıldı; FastAPI ve httpx kurulu ortamlarda (CI) çalışır |
+| PostgreSQL lehçesi (`%s`, `FOR UPDATE`, `CAST(... AS JSONB)`) | **Gerçek PostgreSQL 16 üzerinde doğrulandı** (PR #27 elle denemeleri ve `books-api-ci` PostgreSQL 16 iş akışı) |
+| FastAPI sarmalayıcısı | `test_api_router.py` ve `test_gamification_wiring.py` ile CI'da doğrulanır |
 
-**Backend ekibinden beklenen:** `005_gamification.sql` dosyasını bir geliştirme PostgreSQL veritabanında çalıştırıp uygulamayı ayağa kaldırarak örnek bir `POST /api/v1/reading-logs` isteği göndermek (ilk istek, aynı anahtarla tekrar, geçersiz gövde). Bir şey beklenenden farklıysa yanıtı ve hata çıktısını bize iletin. İsterseniz PostgreSQL'e karşı çalışan bir test ortamı (`support_sql.py` benzeri) birlikte ekleriz.
+**Not:** `db/migrations/005_gamification.sql` dosyası backend tarafındaki `0004_gamification` Alembic göçü ile şema eşleşme testine bağlıdır; bu dosyada yapılacak her değişiklik ilgili Alembic göçüyle birlikte güncellenmelidir.
