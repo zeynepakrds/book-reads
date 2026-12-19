@@ -55,3 +55,17 @@ def test_ayni_anda_iki_istek_tek_arkadaslik_birakir(
     data = client.get("/api/v1/friends", headers=ayse.auth).json()
     assert [f["username"] for f in data["friends"]] == ["mert"]
     assert data["incoming"] == [] and data["outgoing"] == []
+
+
+def test_istekle_ayni_anda_gelen_engel_kaybolmaz(
+    client: TestClient, ayse: Member, mert: Member, cifti_bir_kez_gizle: Callable[[], None]
+) -> None:
+    assert send(client, mert, "ayse").status_code == 201
+    cifti_bir_kez_gizle()
+
+    # Engelleme bekleyen isteği göremeden satır açmaya çalışır; kısıt engeller ve
+    # servis var olan satırı engele çevirir.
+    res = client.post("/api/v1/friends/blocks", json={"username": "mert"}, headers=ayse.auth)
+    assert res.status_code == 201, res.text
+    assert [b["username"] for b in res.json()["blocks"]] == ["mert"]
+    assert client.get("/api/v1/friends", headers=mert.auth).json()["outgoing"] == []

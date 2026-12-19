@@ -117,16 +117,21 @@ def _profile(user: User) -> Profile:
     )
 
 
+def _find_user(session: Session, username: str) -> User | None:
+    """Kullanıcı adına göre üyeyi bulur; pasif hesaplar da döner."""
+    return session.execute(
+        select(User).where(User.username == username.strip().lower())
+    ).scalar_one_or_none()
+
+
 def _active_user(session: Session, username: str) -> User:
     """Kullanıcı adına göre AKTİF üyeyi bulur. Yoksa 404.
 
     Pasif hesaplar da bulunamamış sayılır: hesabın var olduğu bilgisi
     dışarıya verilmez.
     """
-    found = session.execute(
-        select(User).where(User.username == username.strip().lower(), User.is_active.is_(True))
-    ).scalar_one_or_none()
-    if found is None:
+    found = _find_user(session, username)
+    if found is None or not found.is_active:
         raise _user_not_found()
     return found
 
@@ -294,42 +299,66 @@ def block_user(session: Session, me: User, username: str) -> Friendship:
         raise CatalogError(422, "self_friendship", "Kendini engelleyemezsin.")
 
     row = _find_pair(session, me.id, target.id)
-    if row is not None and row.status == "blocked":
-        if row.blocked_by_id == me.id:
-            raise CatalogError(409, "already_blocked", "Bu okuru zaten engelledin.")
-        # Karşı taraf beni engellemiş. Ben de engellemek istersem engeli
-        # devralmak yerine kaydı olduğu gibi bırakırız: sonuç ikimiz için de
-        # aynı (iletişim kapalı) ve karşı tarafın engeli sızdırılmaz.
-        raise CatalogError(409, "already_blocked", "Bu okuru zaten engelledin.")
+    if row is not None:
+        return _block_existing(session, me, row)
 
     now = utcnow()
-    if row is None:
-        low, high = pair_of(me.id, target.id)
-        row = Friendship(
-            id=uuid.uuid4(),
-            user_low_id=low,
-            user_high_id=high,
-            requester_id=me.id,
-            status="blocked",
-            blocked_by_id=me.id,
-            created_at=now,
-            responded_at=now,
+    low, high = pair_of(me.id, target.id)
+    row = Friendship(
+        id=uuid.uuid4(),
+        user_low_id=low,
+        user_high_id=high,
+        requester_id=me.id,
+        status="blocked",
+        blocked_by_id=me.id,
+        created_at=now,
+        responded_at=now,
+    )
+    session.add(row)
+    try:
+        session.commit()
+    except IntegrityError:
+        # Aynı anda bu çift için başka bir satır açıldı: onu engele çevir.
+        session.rollback()
+        again = _find_pair(session, me.id, target.id)
+        if again is None:  # pragma: no cover - başka bir kısıt bozulduysa
+            raise
+        return _block_existing(session, me, again)
+    session.refresh(row)
+    return row
+
+
+def _block_existing(session: Session, me: User, row: Friendship) -> Friendship:
+    """Çift için zaten bir satır varken engelleme."""
+    if row.status == "blocked":
+        if row.blocked_by_id == me.id:
+            raise CatalogError(409, "already_blocked", "Bu okuru zaten engelledin.")
+        # Karşı taraf beni engellemiş. Çift için tek satır tutulduğundan ikinci
+        # bir engel yazılamaz (docs/13 Bölüm 3). Mesaj engelden söz etmez.
+        raise CatalogError(
+            409, "request_blocked", "Bu okurla şu anda etkileşim kurulamıyor."
         )
-        session.add(row)
-    else:
-        row.status = "blocked"
-        row.blocked_by_id = me.id
-        row.responded_at = now
+    row.status = "blocked"
+    row.blocked_by_id = me.id
+    row.responded_at = utcnow()
     session.commit()
     session.refresh(row)
     return row
 
 
 def unblock_user(session: Session, me: User, username: str) -> None:
-    """Engeli kaldırır. Yalnızca engeli koyan taraf yapabilir."""
-    target = _active_user(session, username)
+    """Engeli kaldırır. Yalnızca engeli koyan taraf yapabilir.
+
+    Hesabı sonradan pasifleşen okurun engeli de kaldırılabilir. Engellemediğim
+    pasif bir okur ise hiç yokmuş gibi yanıtlanır.
+    """
+    target = _find_user(session, username)
+    if target is None:
+        raise _user_not_found()
     row = _find_pair(session, me.id, target.id)
     if row is None or row.status != "blocked" or row.blocked_by_id != me.id:
+        if not target.is_active:
+            raise _user_not_found()
         raise CatalogError(404, "block_not_found", "Böyle bir engel yok.")
     session.delete(row)
     session.commit()
@@ -420,7 +449,8 @@ def search_users(session: Session, me: User, query: str) -> list[SearchHit]:
         session.execute(
             select(User)
             .where(
-                User.username.startswith(term),
+                # Kullanıcı adında "_" geçerli bir karakterdir; LIKE jokeri sayılmasın.
+                User.username.startswith(term, autoescape=True),
                 User.is_active.is_(True),
                 User.id != me.id,
             )

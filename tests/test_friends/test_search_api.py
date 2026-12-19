@@ -67,6 +67,21 @@ class TestArama:
             member_factory(f"okur{i}")
         assert len(search(client, ben, "okur")) == SEARCH_LIMIT
 
+    def test_alt_cizgi_joker_degildir(
+        self, client: TestClient, member_factory: Callable[[str], Member]
+    ) -> None:
+        # SQL'de LIKE içindeki "_" herhangi bir karakterle eşleşir; aramada ise
+        # kullanıcı adının gerçek bir karakteridir.
+        ben = member_factory("ben")
+        member_factory("a_bir")
+        member_factory("axbir")
+        assert [h["username"] for h in search(client, ben, "a_b")] == ["a_bir"]
+
+    def test_yuzde_isareti_joker_degildir(
+        self, client: TestClient, ayse: Member, mert: Member
+    ) -> None:
+        assert search(client, ayse, "%%") == []
+
     def test_sonucta_eposta_yok(self, client: TestClient, ayse: Member, mert: Member) -> None:
         hit = search(client, ayse, "mert")[0]
         assert set(hit) == {"username", "display_name", "avatar_color", "avatar_icon", "relation"}

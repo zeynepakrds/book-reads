@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
 
 from tests.test_friends.conftest import Member
 
@@ -19,6 +20,14 @@ def blocks(client: TestClient, me: Member) -> list[dict]:
     res = client.get("/api/v1/friends/blocks", headers=me.auth)
     assert res.status_code == 200, res.text
     return res.json()["blocks"]
+
+
+def deactivate(engine: Engine, username: str) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE users SET is_active = :aktif WHERE username = :ad"),
+            {"aktif": False, "ad": username},
+        )
 
 
 def overview(client: TestClient, me: Member) -> dict:
@@ -142,6 +151,27 @@ class TestEngelKaldirma:
         assert res.status_code == 404
         assert res.json()["error"]["code"] == "block_not_found"
 
+    def test_pasif_uyenin_engeli_kaldirilabilir(
+        self, client: TestClient, engine: Engine, ayse: Member, mert: Member
+    ) -> None:
+        block(client, ayse, "mert")
+        deactivate(engine, "mert")
+        # Pasif üye engel listesinde durur; listede görünen engel kaldırılabilmeli.
+        assert [b["username"] for b in blocks(client, ayse)] == ["mert"]
+        res = client.delete("/api/v1/friends/blocks/mert", headers=ayse.auth)
+        assert res.status_code == 204, res.text
+        assert blocks(client, ayse) == []
+
+    def test_engellemedigim_pasif_uye_yok_gibi_gorunur(
+        self, client: TestClient, engine: Engine, ayse: Member, mert: Member
+    ) -> None:
+        deactivate(engine, "mert")
+        pasif = client.delete("/api/v1/friends/blocks/mert", headers=ayse.auth)
+        olmayan = client.delete("/api/v1/friends/blocks/kimseyok", headers=ayse.auth)
+        # Yanıtlar aynı: pasif hesabın var olduğu anlaşılmaz.
+        assert pasif.status_code == olmayan.status_code == 404
+        assert pasif.json() == olmayan.json()
+
     def test_olmayan_engel_404(self, client: TestClient, ayse: Member, mert: Member) -> None:
         res = client.delete("/api/v1/friends/blocks/mert", headers=ayse.auth)
         assert res.status_code == 404
@@ -157,4 +187,9 @@ def test_beni_engelleyeni_engellemeye_calisinca_409(
     # Karşı tarafın engeli devralınmaz: sonuç ikimiz için de aynı (iletişim kapalı).
     res = block(client, mert, "ayse")
     assert res.status_code == 409
-    assert res.json()["error"]["code"] == "already_blocked"
+    error = res.json()["error"]
+    # "Zaten engelledin" demek hem yanlış olurdu hem de engellendiğimi açıkça söylerdi.
+    assert error["code"] == "request_blocked"
+    assert "engel" not in error["message"].lower()
+    # Ayşe'nin engeli olduğu gibi durur.
+    assert [b["username"] for b in blocks(client, ayse)] == ["mert"]
