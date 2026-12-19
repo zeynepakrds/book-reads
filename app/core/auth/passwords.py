@@ -16,6 +16,7 @@ import hmac
 import json
 import re
 import secrets
+import string
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
@@ -102,14 +103,29 @@ _ROWS = (
 )
 
 
+_ASCII_LETTERS = frozenset(string.ascii_letters)
+
+
+def strip_trailing_non_letters(text: str) -> str:
+    """Sondaki ASCII harf olmayan karakterleri atar ("kelime1905!" -> "kelime").
+
+    Web'deki ``password-strength.ts`` ile aynıdır. Düzenli ifade yerine döngü
+    kullanılır: ``[\\d\\W_]+$`` gibi bir desen uzun girdilerde geri izlemeyle
+    (backtracking) yavaşlar.
+    """
+    end = len(text)
+    while end and text[end - 1] not in _ASCII_LETTERS:
+        end -= 1
+    return text[:end]
+
+
 def is_common(pw: str) -> bool:
     lower = tr_lower(pw)
     common = common_passwords()
     if lower in common:
         return True
     # "galatasaray1905!" gibi: yaygın kelime + sonuna rakam/sembol.
-    # JS'deki \d ve \W ASCII'dir; re.ASCII aynı davranışı verir.
-    stripped = re.sub(r"[\d\W_]+$", "", lower, flags=re.ASCII)
+    stripped = strip_trailing_non_letters(lower)
     if len(stripped) >= 3 and stripped in common:
         return True
     if pw.isascii() and pw.isdigit() and len(pw) < 16:

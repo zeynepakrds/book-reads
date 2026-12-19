@@ -4,6 +4,12 @@
 
 ![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
 ![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=coverage)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+![Friends CI](https://github.com/zeynepakrds/book-reads/actions/workflows/friends-ci.yml/badge.svg)
 
 BookReads is a Goodreads-inspired reading tracker with gamification features.
 
@@ -27,8 +33,9 @@ Our goal is to build a website that encourages consistent reading habits by comb
 | Frontend | Next.js 15, React 19, TypeScript (`web/`) |
 | Database | PostgreSQL or SQLite (backend); JSON file (web, temporary) |
 | External API | Google Books API |
+| Frontend Tooling | Node.js + npm |
 | Testing | pytest; end-to-end script for the web app |
-| Code Quality | SonarQube, Ruff |
+| Code Quality | SonarQube Cloud ([report](https://sonarcloud.io/summary/overall?id=zeynepakrds_book-reads)), ruff |
 | Collaboration | GitHub Issues, Pull Requests, GitHub Actions |
 
 ## Team Workflow
@@ -69,6 +76,7 @@ The FastAPI backend lives in [`app/`](app/) and provides:
 - **Book catalog:** list, detail (UUID or slug), Turkish-aware search, admin create/edit and import from Google Books
 - **Google Books:** search, import, catalog matching and a search rate limit
 - **User accounts:** registration, login, sessions, profile and a separate admin login (`users.role`)
+- **Friends:** requests (send, accept, decline, cancel), friend list, user search and blocking
 
 Run it locally from the repository root (Python 3.10+):
 
@@ -89,6 +97,8 @@ Settings come from environment variables; see [`.env.example`](.env.example). Do
 | [docs/08](docs/08_books_backend.md) | Setup, environment variables, notes for the web and gamification teams |
 | [docs/09](docs/09_users_and_auth_proposal.md) | Users table and authentication options (decisions D1–D5) |
 | [docs/10](docs/10_users_auth_api.md) | User and session API, migrating web users |
+| [docs/13](docs/13_friends_api.md) | Friends API contract: data model, rules and endpoints |
+| [docs/14](docs/14_friends_ai_log.md) | How AI tools were used in the friends module |
 
 ## Gamification Engine
 

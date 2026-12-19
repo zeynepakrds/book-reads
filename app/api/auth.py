@@ -8,7 +8,7 @@ Anahtar JSON gövdesinde döner; çerezi Next.js sunucusu kendi alan adında kur
 from __future__ import annotations
 
 import asyncio
-import random
+import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
@@ -49,6 +49,11 @@ _ERRORS = {
 auth_router = APIRouter(prefix="/api/v1/auth", tags=["auth"], responses=_ERRORS)
 users_router = APIRouter(prefix="/api/v1/users", tags=["auth"], responses=_ERRORS)
 admin_router = APIRouter(prefix="/api/v1/admin", tags=["auth"], responses=_ERRORS)
+
+
+#: Başarısız girişteki bekleme süresine eklenen rastgelelik. Tahmin edilemesin diye
+#: işletim sisteminin güvenli rastgele kaynağı kullanılır.
+_JITTER = secrets.SystemRandom()
 
 
 # --------------------------------------------------------------------------- yardımcılar
@@ -141,7 +146,7 @@ async def _login(
             limiter.record(key)
         delay = request.app.state.login_failure_delay
         if delay:
-            await asyncio.sleep(delay + random.random() * 0.3)
+            await asyncio.sleep(delay + _JITTER.random() * 0.3)
         # Hangisinin yanlış olduğu bilerek söylenmez (hesap var mı anlaşılmasın).
         raise CatalogError(401, "invalid_credentials", "Kullanıcı adı ya da şifre hatalı.")
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { categories } from "@/lib/categories";
@@ -83,7 +84,7 @@ export async function loginAction(_prev: LoginState, fd: FormData): Promise<Logi
     for (const l of limits) record(l.key);
     await audit("giris-basarisiz", `Hatalı giriş (kullanıcı adı: ${username.slice(0, 40)})`);
     // Rastgele kısa bekleme: otomatik deneme araçlarını yavaşlatır.
-    await sleep(350 + Math.floor(Math.random() * 400));
+    await sleep(350 + randomInt(400));
     // Hangi alanın yanlış olduğu bilerek söylenmez.
     return { error: "Kullanıcı adı veya şifre hatalı.", username };
   }

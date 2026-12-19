@@ -189,6 +189,8 @@ export function QuizRunner({ book, questions: initialQuestions, opponent, autoSt
         disableForReducedMotion: true,
         colors: ["#5b4cf0", "#ffbe3d", "#ff6b8b", "#13a08f", "#ffffff"],
       });
+    }).catch(() => {
+      // Konfeti yalnızca süs: yüklenemezse sonuç ekranı yine de çalışır.
     });
     return () => {
       cancelled = true;
