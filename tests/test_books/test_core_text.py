@@ -135,5 +135,5 @@ def test_strip_html_block_break_is_fast_on_long_input() -> None:
 
 
 def test_clean_text_removes_bidi_and_zero_width_chars() -> None:
-    hidden = "​‏‪‮⁦⁩"
+    hidden = "\u200b\u200f\u202a\u202e\u2066\u2069"
     assert clean_text(f"a{hidden}b") == "ab"
