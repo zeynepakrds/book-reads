@@ -46,14 +46,21 @@ export function formatDateTime(ms: number) {
 const TR_MAP: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
 
 /** "Kürk Mantolu Madonna" → "kurk-mantolu-madonna" */
+/** Baştaki ve sondaki "-" karakterlerini atar (geri izleme yapan düzenli ifade yerine). */
+function trimDashes(text: string) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "-") start++;
+  while (end > start && text[end - 1] === "-") end--;
+  return text.slice(start, end);
+}
+
 export function slugify(text: string) {
-  return text
+  const slug = text
     .toLocaleLowerCase("tr")
     .replace(/[çğıöşüâîû]/g, (ch) => TR_MAP[ch] ?? ch)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  return trimDashes(trimDashes(slug).slice(0, 60));
 }

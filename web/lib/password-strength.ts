@@ -13,11 +13,18 @@ export const PASSWORD_MAX = 128;
 
 type Context = { username?: string; email?: string };
 
+/** Sondaki ASCII harf olmayan karakterleri atar ("kelime1905!" -> "kelime"). */
+function stripTrailingNonLetters(text: string) {
+  let end = text.length;
+  while (end > 0 && !/[a-zA-Z]/.test(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
 function isCommon(pw: string) {
   const lower = pw.toLocaleLowerCase("tr");
   if (COMMON_PASSWORDS.has(lower)) return true;
   // "galatasaray1905!" gibi: yaygın kelime + sonuna rakam/sembol
-  const stripped = lower.replace(/[\d\W_]+$/u, "");
+  const stripped = stripTrailingNonLetters(lower);
   if (stripped.length >= 3 && COMMON_PASSWORDS.has(stripped)) return true;
   // Sadece rakam (doğum tarihi, telefon...): 16 haneden kısaysa tahmin edilir.
   if (/^\d+$/.test(pw) && pw.length < 16) return true;

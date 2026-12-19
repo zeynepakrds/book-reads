@@ -69,7 +69,11 @@ server.stderr.on("data", (d) => (serverLog += d));
 
 function stopServer() {
   if (server.exitCode !== null || !server.pid) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
+  if (process.platform === "win32") {
+    // PATH'e güvenmeden sistem klasöründeki taskkill çalıştırılır.
+    const taskkill = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+    spawnSync(taskkill, ["/pid", String(server.pid), "/T", "/F"]);
+  }
   else server.kill("SIGKILL");
 }
 

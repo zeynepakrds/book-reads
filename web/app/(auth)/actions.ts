@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { passwordProblem, PASSWORD_MAX } from "@/lib/password-strength";
 import { safeNext } from "@/lib/safe-redirect";
 import { check, consume, record, reset } from "@/lib/server/rate-limit";
@@ -74,7 +75,7 @@ export async function loginUser(prev: AuthState, fd: FormData): Promise<AuthStat
   const user = await verifyUserLogin(identifier, password);
   if (!user) {
     for (const l of limits) record(l.key);
-    await sleep(250 + Math.floor(Math.random() * 300));
+    await sleep(250 + randomInt(300));
     // Hangisinin yanlış olduğu bilerek söylenmez (hesap var mı yok mu anlaşılmasın).
     return { status: "error", attempt, error: "Kullanıcı adı ya da şifre hatalı.", values: { identifier } };
   }
