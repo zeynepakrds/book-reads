@@ -4,6 +4,7 @@
 
 ![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
 ![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
+![Friends CI](https://github.com/zeynepakrds/book-reads/actions/workflows/friends-ci.yml/badge.svg)
 
 BookReads is a Goodreads-inspired reading tracker with gamification features.
 
@@ -64,6 +65,7 @@ The FastAPI backend lives in [`app/`](app/) and provides:
 - **Book catalog:** list, detail (UUID or slug), Turkish-aware search, admin create/edit and import from Google Books
 - **Google Books:** search, import, catalog matching and a search rate limit
 - **User accounts:** registration, login, sessions, profile and a separate admin login (`users.role`)
+- **Friends:** requests (send, accept, decline, cancel), friend list, user search and blocking
 
 Run it locally from the repository root (Python 3.10+):
 
@@ -84,6 +86,8 @@ Settings come from environment variables; see [`.env.example`](.env.example). Do
 | [docs/08](docs/08_books_backend.md) | Setup, environment variables, notes for the web and gamification teams |
 | [docs/09](docs/09_users_and_auth_proposal.md) | Users table and authentication options (decisions D1–D5) |
 | [docs/10](docs/10_users_auth_api.md) | User and session API, migrating web users |
+| [docs/13](docs/13_friends_api.md) | Friends API contract: data model, rules and endpoints |
+| [docs/14](docs/14_friends_ai_log.md) | How AI tools were used in the friends module |
 
 ## Gamification Engine
 

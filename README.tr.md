@@ -4,6 +4,7 @@
 
 ![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
 ![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
+![Friends CI](https://github.com/zeynepakrds/book-reads/actions/workflows/friends-ci.yml/badge.svg)
 
 BookReads, Goodreads'ten ilham alan ve oyunlaştırma özellikleri içeren bir kitap okuma takip uygulaması projesidir.
 
@@ -63,6 +64,7 @@ FastAPI backend'i [`app/`](app/) klasöründedir ve şunları sağlar:
 - **Kitap kataloğu:** liste, tek kitap (UUID ya da slug), Türkçe duyarlı arama, yönetici için ekleme/düzenleme ve Google Books'tan içe aktarma
 - **Google Books:** arama, içe aktarma, katalogla eşleştirme ve arama hız sınırı
 - **Üyelik:** kayıt, giriş, oturumlar, profil ve ayrı yönetici girişi (`users.role`)
+- **Arkadaşlık:** istek gönderme/kabul/ret/geri çekme, arkadaş listesi, kullanıcı arama ve engelleme
 
 Repo kök klasöründe çalıştırılır (Python 3.10+):
 
@@ -83,6 +85,8 @@ Ayarlar ortam değişkenlerinden okunur; bkz. [`.env.example`](.env.example). Be
 | [docs/08](docs/08_books_backend.md) | Kurulum, ortam değişkenleri, web ve gamification ekiplerine notlar |
 | [docs/09](docs/09_users_and_auth_proposal.md) | `users` tablosu ve kimlik doğrulama seçenekleri (D1–D5 kararları) |
 | [docs/10](docs/10_users_auth_api.md) | Üyelik ve oturum API'si, web üyelerinin taşınması |
+| [docs/13](docs/13_friends_api.md) | Arkadaşlık API sözleşmesi: veri modeli, kurallar ve uçlar |
+| [docs/14](docs/14_friends_ai_log.md) | Arkadaşlık modülünde yapay zeka kullanımı |
 
 ## Oyunlaştırma Motoru (Gamification)
 
