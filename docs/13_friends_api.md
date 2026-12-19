@@ -61,6 +61,7 @@ Veritabanı kısıtları:
 |---|---|
 | En fazla arkadaş | 200 |
 | En fazla bekleyen giden istek | 30 |
+| Saatte en fazla istek gönderme (üye başına) | 20 |
 | Arama: en az / en çok karakter | 2 / 20 |
 | Arama: en çok sonuç | 8 |
 
@@ -70,9 +71,19 @@ Veritabanı kısıtları:
 - Reddedilen, geri çekilen ve bitirilen kayıt **silinir** (geçmiş tutulmaz).
 - Engelleme çiftin satırını `blocked` yapar: varsa arkadaşlık ve bekleyen istek
   düşer. Engel kalkana kadar iki taraf da istek gönderemez.
-- Engeli yalnızca **engelleyen** taraf kaldırabilir. Engellenen tarafa, engelin
-  varlığı sızdırılmaz: isteği "bulunamadı" ile değil, engelden bağımsız bir
-  mesajla reddedilir (bkz. Bölüm 5).
+- Engeli yalnızca **engelleyen** taraf kaldırabilir. Engellenen okurun hesabı
+  sonradan pasifleşse de engel kaldırılabilir.
+- Engellenen tarafa engelden söz edilmez: isteği ya da engelleme denemesi,
+  engeli anmayan genel bir mesajla reddedilir (bkz. Bölüm 5). Engel tamamen
+  gizlenemez; `request_blocked` kodunu gören taraf durumu tahmin edebilir.
+- **Bilinen sınır:** çift için tek satır tutulduğundan aynı anda tek engel
+  olabilir. Seni engellemiş bir okuru ayrıca engelleyemezsin; o engelini
+  kaldırırsa yeniden denemen gerekir.
+- 200 arkadaş sınırı **yaklaşıktır**: aynı anda gelen iki kabul sınırı bir
+  aşabilir. Kilit maliyetine değmeyeceği için böyle bırakıldı.
+- Saatlik istek sınırı, var olmayan kullanıcı adlarına yapılan denemeleri de
+  sayar; böylece kullanıcı adı taraması da yavaşlar. Sayaç sunucu belleğindedir:
+  yeniden başlatınca sıfırlanır, birden çok süreçte her süreç kendi sayar.
 - Pasif (`is_active = false`) kullanıcılar aramada çıkmaz ve istek alamaz.
 - Hiçbir yanıt e-posta, iç kimlik ya da şifre özeti döndürmez. İşlemler
   arkadaşlık kaydının kimliğiyle (`friendship_id`) yapılır.
@@ -120,8 +131,8 @@ birbirine bağlanmaması için burada tekrarlanmaz.
 
 ### 4.2 `GET /api/v1/friends/search?q=`
 
-`q` kullanıcı adının başıyla eşleşir (küçük harfe çevrilir). Tam eşleşme en
-üstte döner. Her sonuçta `relation` alanı vardır:
+`q` kullanıcı adının başıyla eşleşir (küçük harfe çevrilir). `_` ve `%` joker
+değildir, olduğu gibi aranır. Tam eşleşme en üstte döner. Her sonuçta `relation` alanı vardır:
 
 | `relation` | Anlamı |
 |---|---|
@@ -146,10 +157,11 @@ kendi engellediklerini görebilmen için `blocked` durumudur.
 | `self_friendship` | 422 | Kendine istek gönderdin |
 | `already_friends` | 409 | Zaten arkadaşsınız |
 | `request_already_sent` | 409 | Bu okura zaten bir istek gönderdin |
-| `request_blocked` | 409 | Taraflardan biri diğerini engellemiş |
+| `request_blocked` | 409 | Taraflardan biri diğerini engellemiş (istek gönderirken) ya da seni engelleyen bir okuru engellemeye çalıştın |
 | `already_blocked` | 409 | Bu okuru zaten engelledin |
 | `friend_limit_reached` | 409 | 200 arkadaş sınırına ulaşıldı |
 | `pending_limit_reached` | 429 | 30 bekleyen giden istek sınırına ulaşıldı |
+| `too_many_attempts` | 429 | Saatte 20 istek sınırı aşıldı; `Retry-After` başlığı bekleme süresini (saniye) verir |
 
 Başkasının kaydıyla işlem yapılmaya çalışılırsa `403` değil `404` döner: kaydın
 var olup olmadığı sızdırılmaz. Aynı gerekçeyle `request_blocked` mesajı, engeli

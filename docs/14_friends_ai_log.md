@@ -18,8 +18,9 @@ quiz modülleri kendi dokümanlarına bakar.
 
 1. **Önce sözleşme.** Kod yazılmadan `docs/13_friends_api.md` hazırlandı: veri
    modeli, kurallar, uçlar ve hata kodları. Kurallar web tarafındaki mevcut
-   `web/lib/server/friends.ts` dosyasından çıkarıldı, böylece taşıma sırasında
-   davranış değişmedi.
+   `web/lib/server/friends.ts` dosyasından çıkarıldı. Saatlik istek sınırı o
+   dosyada değil `web/app/(site)/arkadaslar/actions.ts` içinde olduğu için ilk
+   taşımada gözden kaçtı, incelemede eklendi (aşağıdaki tabloya bakın).
 2. **Küçük parçalar halinde üretim.** Ders notlarındaki "projeyi bir seferde
    değil küçük parçalar halinde ürettir" önerisi izlendi: kurallar, veritabanı,
    servis, uçlar ve testler ayrı adımlarda yazıldı ve her adım ayrı commit oldu.
@@ -44,6 +45,11 @@ quiz modülleri kendi dokümanlarına bakar.
 |---|---|---|
 | Kayıt aramasında kullanıcı nesnesi, kimliği yerine SQL'e verilmişti | Uç testleri (11 test düştü) | `fix(friends): look up friendship rows by user id instead of user object` |
 | Arkadaş sınırı yalnızca isteği gönderende kontrol ediliyordu | Sınır testleri yazılırken fark edildi | Sınır iki taraf için de ve kabul anında da kontrol ediliyor |
+| Aramada `_` SQL jokeri sayılıyordu: `a_b` araması `axb…` adlarını da getiriyordu | PR #30 incelemesi (ekip üyesi) | `startswith(..., autoescape=True)` |
+| Seni engelleyen okuru engellemeye çalışınca "zaten engelledin" deniyordu | PR #30 incelemesi (ekip üyesi) ve yapay zekâ destekli gözden geçirme | Engelden söz etmeyen genel mesaj |
+| Hesabı pasifleşen okurun engeli kaldırılamıyordu | Yapay zekâ destekli gözden geçirme | Engel kaldırmada pasif hesaplar da bulunuyor |
+| Web'deki saatte 20 istek sınırı API'ye taşınmamıştı | Web koduyla karşılaştırma | Üye başına sınır ve `Retry-After` başlığı |
+| Engelleme, aynı anda gelen bir istekle çakışınca 500 dönüyordu | Düzeltmeler sırasında yazılan yarış testi | Var olan satır engele çevriliyor |
 | Test donanımı, kayıt hız sınırına takılıyordu | Çok üyeli arama testi | Sınır yalnızca bu testlerde kapatıldı; kendi testleri yerinde duruyor |
 
 ## Güvenlik gözden geçirmesi
