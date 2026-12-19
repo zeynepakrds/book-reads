@@ -45,7 +45,6 @@ export function formatDateTime(ms: number) {
 
 const TR_MAP: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
 
-/** "Kürk Mantolu Madonna" → "kurk-mantolu-madonna" */
 /** Baştaki ve sondaki "-" karakterlerini atar (geri izleme yapan düzenli ifade yerine). */
 function trimDashes(text: string) {
   let start = 0;
@@ -55,6 +54,7 @@ function trimDashes(text: string) {
   return text.slice(start, end);
 }
 
+/** "Kürk Mantolu Madonna" → "kurk-mantolu-madonna" */
 export function slugify(text: string) {
   const slug = text
     .toLocaleLowerCase("tr")
