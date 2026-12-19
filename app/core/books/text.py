@@ -15,10 +15,10 @@ _TR_LOWER = str.maketrans({"I": "ı", "İ": "i"})
 
 # Görünmez kontrol ve yön karakterleri (satır sonu ve sekme hariç).
 _CONTROL = re.compile(
-    "[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]"
+    "[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]"
 )
 _TAG = re.compile(r"<[^>]*>")
-_BLOCK_BREAK = re.compile(r"<\s*(br|/p|/div|/li)\s*/?\s*>", re.IGNORECASE)
+_BLOCK_BREAK = re.compile(r"<\s*(?:br|/p|/div|/li)\s*(?:/\s*)?>", re.IGNORECASE)
 _SPACES = re.compile(r"[ \t\f\v]+")
 
 

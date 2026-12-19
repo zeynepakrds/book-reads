@@ -224,3 +224,12 @@ def test_migration_creates_user_tables(engine: Engine) -> None:
     fks = insp.get_foreign_keys("user_sessions")
     assert fks[0]["referred_table"] == "users"
     assert fks[0]["options"].get("ondelete") == "CASCADE"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["galatasaray1905!", "kelime", "123", "", "abc_-_", "şifreş", "ab1c2!", "x" + "1" * 5000 + "!"],
+)
+def test_strip_trailing_non_letters_matches_old_regex(text: str) -> None:
+    eski = re.sub(r"[\d\W_]+$", "", text, flags=re.ASCII)
+    assert passwords.strip_trailing_non_letters(text) == eski

@@ -119,3 +119,21 @@ def test_isbn_validators() -> None:
     assert not isbn.is_valid_isbn13("9790306406157")
     assert isbn.is_valid_isbn10("080442957X")
     assert not isbn.is_valid_isbn10("0804429571")
+
+
+@pytest.mark.parametrize(
+    "html",
+    ["a<br>b", "a<br/>b", "a<br />b", "a< br / >b", "a<BR\t/\t>b", "a</p>b", "a< /div >b", "a</li>b"],
+)
+def test_strip_html_block_breaks(html: str) -> None:
+    assert strip_html(html) == "a\nb"
+
+
+def test_strip_html_block_break_is_fast_on_long_input() -> None:
+    # Eski desen ("\s*/?\s*") uzun boşluk dizilerinde geri izlemeyle yavaşlıyordu.
+    assert strip_html("<br" + " " * 50_000 + "x") == "<br x"
+
+
+def test_clean_text_removes_bidi_and_zero_width_chars() -> None:
+    hidden = "​‏‪‮⁦⁩"
+    assert clean_text(f"a{hidden}b") == "ab"
