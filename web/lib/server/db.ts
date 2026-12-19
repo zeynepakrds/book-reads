@@ -71,6 +71,8 @@ export type StoredUser = {
   lastPlayedDay: string | null;
   badges: string[];
   categoriesPlayed: string[];
+  /** XP'si daha önce değerlendirilmiş sorular. Eski kayıtlarda bulunmayabilir. */
+  answeredQuestions?: string[];
   quizzesCompleted: number;
   createdAt: number;
   lastLoginAt: number | null;
@@ -97,6 +99,8 @@ export type QuizAttempt = {
   /** Şu anki sorunun gösterildiği an (sunucu saati). Cevaplandıysa null. */
   askedAt: number | null;
   score: number;
+  /** `score`un XP'ye sayılan kısmı: yalnızca ilk kez cevaplanan sorular. */
+  xpScore?: number;
   correctCount: number;
   fastCorrect: boolean;
   createdAt: number;

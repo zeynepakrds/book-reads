@@ -13,31 +13,23 @@ Bu proje, AI-Based Development dersi kapsamında yedi kişilik bir öğrenci eki
 
 Amacımız, kitap takibini XP (deneyim puanı), okuma serileri (streak), kişisel hedefler ve kitap quizleriyle birleştirerek düzenli okuma alışkanlığı kazanmayı teşvik eden bir uygulama geliştirmektir.
 
-## Planlanan Özellikler
+## Özellikler
 
-- Google Books API ile kitap arama
-- Kitapları okuma listelerine ayırma
-- Okuma ilerlemesini takip etme
-- Okuma etkinlikleriyle XP kazanma
-- Günlük veya haftalık okuma serileri (streak) oluşturma
-- Kitaplarla ilgili quizleri çözme
-- Kişisel okuma istatistiklerini görüntüleme
+- Kitap kataloğu ve Google Books arama/içe aktarma (backend API)
+- Üyelik ve oturumlar; okuma rafları; XP, seri ve rozetli okuma kayıtları (backend API)
+- Kitap özetleri, yorumlar, quizler, düello, sıralama ve arkadaşlık (web uygulaması)
 
-Bu özellikler şu an **planlama aşamasındadır** ve proje boyunca aşamalı olarak geliştirilecektir.
-
-## Önerilen Teknolojiler
+## Teknolojiler
 
 | Katman | Teknoloji |
 |---|---|
-| Backend | Python / FastAPI |
-| Frontend | React (değerlendirme aşamasında) |
-| Veritabanı | PostgreSQL |
+| Backend | Python / FastAPI, SQLAlchemy, Alembic |
+| Frontend | Next.js 15, React 19, TypeScript (`web/`) |
+| Veritabanı | PostgreSQL ya da SQLite (backend); JSON dosyası (web, geçici) |
 | Harici API | Google Books API |
-| Test | pytest ve frontend test araçları |
-| Kod Kalitesi | SonarQube |
+| Test | pytest; web için uçtan uca test betiği |
+| Kod Kalitesi | SonarQube, Ruff |
 | Takım Çalışması | GitHub Issues, Pull Requests, GitHub Actions |
-
-Son platform ve mimari kararları ekip tarafından verilecektir.
 
 ## Takım Çalışma Düzeni
 
@@ -50,11 +42,25 @@ Son platform ve mimari kararları ekip tarafından verilecektir.
 
 ## Geliştirme Durumu
 
-Proje şu anda planlama ve ilk kurulum aşamasındadır. Kitap kataloğu, Google Books entegrasyonu ve üyelik için backend API'si hazırdır (bkz. [Backend API](#backend-api)).
+Backend API (bkz. [Backend API](#backend-api)) ve web uygulaması hazırdır. Web uygulaması [`web/`](web/) klasöründedir; `npm install` ve `npm run dev` komutları **`web/` içinde** çalıştırılır, ayrıntı için [web/README.md](web/README.md).
 
-Web uygulaması [`web/`](web/) klasöründedir (Next.js). `npm install` ve `npm run dev` komutları **`web/` içinde** çalıştırılır; ayrıntı için [web/README.md](web/README.md).
+**Bilinen eksik:** web uygulaması henüz backend API'sini kullanmıyor. Verisini kendi JSON dosyasında tuttuğu için üyelik, XP ve arkadaşlıklar iki taraf arasında ortak değil.
 
-Mimari kararlar, kurulum yönergeleri, test sonuçları ve uygulama ekran görüntüleri proje geliştikçe eklenecektir.
+## Yapay Zekâ Araçları
+
+| Araç | Kullanıldığı yer |
+|---|---|
+| Claude Code | Web uygulaması ve arkadaşlık sistemi |
+| Antigravity (Gemini) | Oyunlaştırma çekirdeği |
+| ChatGPT | Okuma rafları; bkz. [yapay zekâ geliştirme günlüğü](docs/AI_DEVELOPMENT_LOG.md) |
+
+## Karşılaşılan Zorluklar ve Çözümler
+
+| Zorluk | Çözüm |
+|---|---|
+| Web ve Python farklı seviye formülü kullanıyordu | İkisi de `100 * (L - 1)^2` kullanıyor |
+| Quizi tekrar çözmek XP'yi çoğaltıyordu | Her soru yalnızca ilk cevabında XP veriyor |
+| Kopmuş seri ekranda görünmeye devam ediyordu | Web, gün kaçırılınca 0 gösteriyor |
 
 ## Backend API
 

@@ -47,7 +47,7 @@ Yapay zekânın birlikte yazdığı commit'lerde `Co-Authored-By: Claude` satır
 ## Özellikler
 
 - **Kitaplar:** Kısa özet, ana fikirler ve sohbet sekmesi. Kategoriye göre filtreleme ve arama.
-- **Meydan okuma:** Süreli sorular. Doğru şık yeşil, yanlış şık kırmızı yanar ve sonraki soruya kendiliğinden geçilir. Puan, seri ve rozetler sunucuda hesaplanır.
+- **Meydan okuma:** Süreli sorular. Doğru şık yeşil, yanlış şık kırmızı yanar ve sonraki soruya kendiliğinden geçilir. Puan, seri ve rozetler sunucuda hesaplanır. Her soru yalnızca ilk cevabında XP verir.
 - **Düello:** Aynı sorular, aynı anda. Rakip şimdilik bilgisayar.
 - **Üyelik:** "Sayfa çeviren" giriş ekranı:
   - Maskot kullanıcı adını defterine yazar.

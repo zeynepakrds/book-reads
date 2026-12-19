@@ -60,6 +60,11 @@ export function dayKey(ms = Date.now()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(ms));
 }
 
+/** Gösterilecek seri: bugün ya da dün oynanmadıysa seri kopmuştur. */
+export function activeStreak(u: Pick<StoredUser, "streak" | "lastPlayedDay">, now = Date.now()) {
+  return u.lastPlayedDay === dayKey(now) || u.lastPlayedDay === dayKey(now - 86_400_000) ? u.streak : 0;
+}
+
 export function toClientAccount(u: StoredUser): ClientAccount {
   const thisWeek = u.weekKey === weekKey();
   return {
@@ -70,7 +75,7 @@ export function toClientAccount(u: StoredUser): ClientAccount {
     icon: u.icon,
     xp: u.xp,
     weeklyXp: thisWeek ? u.weeklyXp : 0,
-    streak: u.streak,
+    streak: activeStreak(u),
     badges: [...u.badges],
     quizzesCompleted: u.quizzesCompleted,
     createdAt: u.createdAt,
@@ -219,7 +224,7 @@ export async function getLeaderboardPlayers(): Promise<Player[]> {
       name: u.displayName,
       xp: u.xp,
       weeklyXp: u.weekKey === wk ? u.weeklyXp : 0,
-      streak: u.streak,
+      streak: activeStreak(u),
       color: u.color,
       icon: u.icon,
     })),

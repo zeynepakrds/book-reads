@@ -377,7 +377,7 @@ export function QuizRunner({ book, questions: initialQuestions, opponent, autoSt
             transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.7 }}
             className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 font-extrabold text-[#26213f]"
           >
-            <Sparkles size={16} aria-hidden /> +{summary.xpGained} XP hesabına eklendi
+            <Sparkles size={16} aria-hidden /> {summary.xpGained > 0 ? `+${summary.xpGained} XP hesabına eklendi` : "Yeni XP yok: her soru yalnızca ilk cevabında XP verir"}
             {summary.streak > 1 && <span className="font-semibold">· {summary.streak} günlük seri</span>}
           </motion.p>
         )}

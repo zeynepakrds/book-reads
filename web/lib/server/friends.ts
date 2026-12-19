@@ -8,7 +8,7 @@ import type {
   UserSearchHit,
 } from "@/lib/types";
 import { mutate, newId, read, type Data, type Friendship, type StoredUser } from "./db";
-import { weekKey } from "./users";
+import { activeStreak, weekKey } from "./users";
 
 /**
  * Arkadaşlık sistemi (sunucu tarafı).
@@ -173,7 +173,7 @@ export async function getOverview(meId: string): Promise<FriendsOverview> {
           ...publicProfile(other),
           xp: other.xp,
           weeklyXp: other.weekKey === wk ? other.weeklyXp : 0,
-          streak: other.streak,
+          streak: activeStreak(other),
           quizzesCompleted: other.quizzesCompleted,
           badgeCount: other.badges.length,
           last: lastActivity(d, other.id),

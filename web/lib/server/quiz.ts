@@ -10,6 +10,8 @@ import { dayKey, weekKey } from "./users";
  * - Puan sunucuda hesaplanır; tarayıcı puan gönderemez.
  * - Her soru bir kez cevaplanır, sıra atlanamaz, aynı soru iki kez puanlanmaz.
  * - Tur bitince XP, seri ve rozetler üyenin hesabına yazılır.
+ * - Her soru üyeye yalnızca İLK cevaplandığında XP kazandırır; tekrar çözmek
+ *   ya da turu yarıda bırakıp yeniden başlamak XP'yi çoğaltmaz.
  */
 
 export const QUIZ_SECONDS = 20;
@@ -42,6 +44,7 @@ export async function startAttempt(userId: string, bookSlug: string, mode: "tek"
       index: 0,
       askedAt: now,
       score: 0,
+      xpScore: 0,
       correctCount: 0,
       fastCorrect: false,
       createdAt: now,
@@ -85,6 +88,14 @@ export async function answerAttempt(userId: string, attemptId: string, questionI
     const points = correct ? 100 + secondsLeft * 2 : 0;
 
     a.score += points;
+    const user = d.users.find((u) => u.id === userId);
+    if (user) {
+      const answered = (user.answeredQuestions ??= []);
+      if (!answered.includes(q.id)) {
+        answered.push(q.id);
+        a.xpScore = (a.xpScore ?? 0) + points;
+      }
+    }
     if (correct) a.correctCount += 1;
     if (correct && elapsed <= 5000 + GRACE_MS) a.fastCorrect = true;
     a.index += 1;
@@ -95,9 +106,8 @@ export async function answerAttempt(userId: string, attemptId: string, questionI
 
     if (done) {
       a.finishedAt = now;
-      const user = d.users.find((u) => u.id === userId);
       if (user) {
-        const xpGained = Math.round(a.score / XP_DIVISOR);
+        const xpGained = Math.round((a.xpScore ?? 0) / XP_DIVISOR);
         const wk = weekKey(now);
         if (user.weekKey !== wk) {
           user.weekKey = wk;

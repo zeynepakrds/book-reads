@@ -2,12 +2,14 @@ export function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
-export const XP_PER_LEVEL = 300;
+/** Seviye eşiği: 100 * (L - 1)^2. `config/gamification.yaml` (level_xp_base) ile aynı kural. */
+export const LEVEL_XP_BASE = 100;
 
 export function levelInfo(xp: number) {
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const into = xp % XP_PER_LEVEL;
-  return { level, into, needed: XP_PER_LEVEL, pct: into / XP_PER_LEVEL };
+  const level = Math.floor(Math.sqrt(Math.floor(xp / LEVEL_XP_BASE))) + 1;
+  const into = xp - LEVEL_XP_BASE * (level - 1) ** 2;
+  const needed = LEVEL_XP_BASE * (2 * level - 1);
+  return { level, into, needed, pct: into / needed };
 }
 
 export function initials(name: string) {
