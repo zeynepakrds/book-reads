@@ -488,6 +488,29 @@ def test_cors_headers_when_configured(engine, google_client: GoogleBooksClient, 
     assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
+def test_cors_preflight_allows_every_api_method(
+    engine, google_client: GoogleBooksClient, db_url: str
+) -> None:
+    """API'nin kullandığı her yöntem tarayıcıdan da çağrılabilmeli (ör. raflardaki PUT)."""
+    origin = "http://localhost:3000"
+    app = create_app(
+        Settings(database_url=db_url, cors_origins=(origin,)), engine=engine, google=google_client
+    )
+    methods = {method.upper() for path in app.openapi()["paths"].values() for method in path}
+    assert "PUT" in methods
+    with TestClient(app) as c:
+        rejected = {
+            method
+            for method in methods
+            if c.options(
+                BOOKS,
+                headers={"Origin": origin, "Access-Control-Request-Method": method},
+            ).status_code
+            != 200
+        }
+    assert rejected == set()
+
+
 def test_openapi_lists_contract_paths(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     for p in [BOOKS, f"{BOOKS}/search", f"{BOOKS}/by-slug/{{slug}}", f"{BOOKS}/import", f"{BOOKS}/{{book_id}}"]:
