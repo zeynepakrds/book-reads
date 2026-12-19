@@ -12,6 +12,7 @@ import sys
 import app.core.gamification as gamification
 from app.core.gamification import (
     badge_evaluator,
+    config_loader,
     constants,
     level_engine,
     streak_engine,
@@ -19,6 +20,7 @@ from app.core.gamification import (
 )
 
 MODULES = [
+    config_loader,
     constants,
     xp_engine,
     streak_engine,
