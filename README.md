@@ -4,6 +4,11 @@
 
 ![Gamification CI](https://github.com/zeynepakrds/book-reads/actions/workflows/gamification-ci.yml/badge.svg)
 ![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=coverage)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
 ![Friends CI](https://github.com/zeynepakrds/book-reads/actions/workflows/friends-ci.yml/badge.svg)
 
 BookReads is a Goodreads-inspired reading tracker with gamification features.
@@ -36,7 +41,7 @@ These features are planned and will be developed incrementally.
 | External API | Google Books API |
 | Frontend Tooling | Node.js + npm |
 | Testing | pytest and frontend testing tools |
-| Code Quality | SonarQube |
+| Code Quality | SonarQube Cloud ([report](https://sonarcloud.io/summary/overall?id=zeynepakrds_book-reads)), ruff |
 | Collaboration | GitHub Issues, Pull Requests, GitHub Actions |
 
 The final platform and architecture will be decided by the team.

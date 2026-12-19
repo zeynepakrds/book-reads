@@ -28,7 +28,8 @@ def _int(value: str | None, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    #: SQLAlchemy adresi. Üretim: ``postgresql+psycopg://kullanici:parola@sunucu/bookreads``
+    #: SQLAlchemy adresi. Üretim: ``postgresql+psycopg://<kullanıcı>@<sunucu>/bookreads``;
+    #: parola dahil tam adres yalnızca ``DATABASE_URL`` ortam değişkeninde durur.
     database_url: str = DEFAULT_DATABASE_URL
     #: Google Books API anahtarı. Yoksa anahtarsız (ortak, düşük) kota kullanılır.
     google_books_api_key: str | None = None

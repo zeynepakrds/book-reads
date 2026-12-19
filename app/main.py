@@ -44,9 +44,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        yield
-        if owns_google:
-            google.close()
+        try:
+            yield
+        finally:
+            if owns_google:
+                google.close()
 
     app = FastAPI(
         title="BookReads API",

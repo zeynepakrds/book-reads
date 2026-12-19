@@ -3,3 +3,6 @@
 pytest>=8
 pytest-cov>=5
 ruff>=0.6
+
+# Saat dilimi verisi (Windows ve sade Linux imajlarında zoneinfo için).
+tzdata>=2024.1

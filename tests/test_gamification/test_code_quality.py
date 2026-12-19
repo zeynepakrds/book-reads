@@ -106,6 +106,13 @@ class TestSonarQualityGate:
         props_file = ROOT / "sonar-project.properties"
         assert props_file.is_file(), "sonar-project.properties bulunamadı"
         content = props_file.read_text(encoding="utf-8")
-        assert "sonar.sources=app/core/gamification,app/services/gamification,app/api/v1" in content
-        assert "sonar.tests=tests/test_gamification" in content
-        assert "sonar.python.coverage.reportPaths=coverage.xml" in content
+        props = dict(
+            line.split("=", 1)
+            for line in content.splitlines()
+            if "=" in line and not line.lstrip().startswith("#")
+        )
+        # Analiz tüm projeyi kapsar; oyunlaştırma klasörleri app/ altında kalır.
+        assert props["sonar.projectKey"] == "zeynepakrds_book-reads"
+        assert "app" in props["sonar.sources"].split(",")
+        assert "tests" in props["sonar.tests"].split(",")
+        assert props["sonar.python.coverage.reportPaths"] == "coverage.xml"

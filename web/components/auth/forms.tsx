@@ -70,7 +70,9 @@ function useAuthOutcome(state: AuthState) {
           disableForReducedMotion: true,
           colors: ["#5b4cf0", "#ffbe3d", "#ff6b8b", "#13a08f", "#ffffff"],
         }),
-      );
+      ).catch(() => {
+        // Konfeti yalnızca süs: yüklenemezse yönlendirme yine de yapılır.
+      });
       // Sayfa baştan yüklenir: menüde artık üyenin avatarı görünür.
       const t = setTimeout(() => window.location.assign(state.next ?? "/"), 1500);
       return () => clearTimeout(t);

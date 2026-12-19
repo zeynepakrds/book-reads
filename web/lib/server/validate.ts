@@ -6,12 +6,19 @@ import "server-only";
  */
 
 // Görünmez kontrol karakterlerini temizler (satır sonu ve sekme kalır).
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g;
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+/** Satır sonundaki boşluk ve sekmeleri atar (geri izleme yapan düzenli ifade yerine). */
+function trimLineEnd(line: string) {
+  let end = line.length;
+  while (end > 0 && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
+  return line.slice(0, end);
+}
 
 export function cleanText(value: unknown, { multiline = false } = {}) {
   if (typeof value !== "string") return "";
   let s = value.normalize("NFC").replace(CONTROL, "").replace(/\r\n?/g, "\n");
-  s = multiline ? s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n") : s.replace(/\s+/g, " ");
+  s = multiline ? s.split("\n").map(trimLineEnd).join("\n").replace(/\n{3,}/g, "\n\n") : s.replace(/\s+/g, " ");
   return s.trim();
 }
 
