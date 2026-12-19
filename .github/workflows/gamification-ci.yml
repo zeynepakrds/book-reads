@@ -23,8 +23,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install ruff
-        run: python -m pip install --upgrade pip ruff
+      - name: Install ruff (locked)
+        run: python -m pip install --only-binary :all: --require-hashes -r requirements-ci.lock
 
       - name: Ruff check (source quality + complexity gate)
         run: >
@@ -52,8 +52,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install dependencies
-        run: python -m pip install --upgrade pip pytest pytest-cov tzdata fastapi httpx
+      - name: Install dependencies (locked)
+        run: python -m pip install --only-binary :all: --require-hashes -r requirements-ci.lock
 
       - name: Run tests with coverage
         run: >
