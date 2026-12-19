@@ -3,6 +3,11 @@
 # BookReads 📚
 
 ![Books API CI](https://github.com/zeynepakrds/book-reads/actions/workflows/books-api-ci.yml/badge.svg)
+[![Kalite Kapısı](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Güvenlik](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Güvenilirlik](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Bakım Kolaylığı](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
+[![Kapsam](https://sonarcloud.io/api/project_badges/measure?project=zeynepakrds_book-reads&metric=coverage)](https://sonarcloud.io/summary/new_code?id=zeynepakrds_book-reads)
 
 BookReads, Goodreads'ten ilham alan ve oyunlaştırma özellikleri içeren bir kitap okuma takip uygulaması projesidir.
 
@@ -33,7 +38,7 @@ Bu özellikler şu an **planlama aşamasındadır** ve proje boyunca aşamalı o
 | Veritabanı | PostgreSQL |
 | Harici API | Google Books API |
 | Test | pytest ve frontend test araçları |
-| Kod Kalitesi | SonarQube |
+| Kod Kalitesi | SonarQube Cloud ([rapor](https://sonarcloud.io/summary/overall?id=zeynepakrds_book-reads)), ruff |
 | Takım Çalışması | GitHub Issues, Pull Requests, GitHub Actions |
 
 Son platform ve mimari kararları ekip tarafından verilecektir.
