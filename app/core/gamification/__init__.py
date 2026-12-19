@@ -7,7 +7,8 @@ kütüphaneyi kullanır. Backend bu paketi doğrudan çağırır:
     from app.core.gamification import calculate_reading_xp, update_streak, calculate_level
 
 Modüller:
-    constants        oyun ekonomisi sabitleri (7. haftada YAML'a taşınacak)
+    config_loader    `config/gamification.yaml` yükleyici ve doğrulayıcı
+    constants        konfigürasyondan yüklenen oyun ekonomisi sabitleri
     xp_engine        okuma / kitap / quiz XP hesapları
     streak_engine    streak, freeze ve gün sınırı (effective_date) kuralları
     level_engine     XP -> seviye, ilerleme yüzdesi, seviye atlama
@@ -24,6 +25,11 @@ from .badge_evaluator import (
     calculate_badge_progress,
     evaluate_badges,
     get_badge_by_code,
+)
+from .config_loader import (
+    DEFAULT_CONFIG_PATH,
+    GamificationConfig,
+    load_gamification_config,
 )
 from .level_engine import (
     LevelProgress,
@@ -63,7 +69,9 @@ __all__ = [
     "BadgeEvaluation",
     "BadgeMetrics",
     "BadgeProgress",
+    "DEFAULT_CONFIG_PATH",
     "DayOutcome",
+    "GamificationConfig",
     "LevelProgress",
     "ReadingXP",
     "StreakAction",
@@ -85,6 +93,7 @@ __all__ = [
     "get_badge_by_code",
     "level_threshold",
     "levels_gained",
+    "load_gamification_config",
     "marginal_level_cost",
     "process_day",
     "settle_until",

@@ -1,0 +1,45 @@
+# BookReads Gamification — Oyun Ekonomisi Konfigürasyonu (Hafta 7)
+# Tüm katsayılar ve eşikler tek bir merkezden yönetilir.
+# Yükleyici: app/core/gamification/config_loader.py (yalnızca standart kütüphane)
+
+xp:
+  scale: 10
+  # Kademeler: "son_sayfa:oran_x10" (null = sonsuz üst sınır)
+  tiers:
+    - "100:10"    # 1–100. sayfa   : 1,0 XP / sayfa
+    - "250:5"     # 101–250. sayfa : 0,5 XP / sayfa
+    - "null:1"    # 251+ sayfa     : 0,1 XP / sayfa
+  daily_base_xp_cap: 200
+  target_bonus_xp: 15
+  book_completion_percent: 20
+  max_book_completion_xp: 200
+  quiz_xp_per_correct: 5
+
+streak:
+  min_pages_for_streak: 10
+  # Kademeler: "en_az_gun:yuzde_bonus" (büyükten küçüğe sıralı)
+  tiers:
+    - "30:25"     # 30+ gün : +%25
+    - "14:15"     # 14–29 gün: +%15
+    - "7:10"      # 7–13 gün : +%10
+  freeze_credits_per_week: 1
+  night_owl_cutoff_hour: 3
+
+level:
+  # Threshold(L) = xp_base * (L - 1)^2
+  xp_base: 100
+
+badges:
+  first_step_books: 1
+  book_collector_books: 5
+  on_fire_streak: 7
+  streak_master_streak: 30
+  bookworm_pages: 1000
+  marathon_reader_pages: 5000
+  rising_star_level: 5
+  literary_sage_level: 10
+
+defaults:
+  timezone: "Europe/Istanbul"
+  daily_target_pages: 20
+  max_pages_per_request: 1000
