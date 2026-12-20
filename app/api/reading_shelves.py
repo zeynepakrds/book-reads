@@ -1,6 +1,6 @@
 """Kullanıcıların kişisel okuma rafları API'si."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
@@ -143,7 +143,7 @@ def update_my_book(
     shelf = session.get(UserBook, (user.id, book_id))
 
     if shelf is None:
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         shelf = UserBook(
             user_id=user.id,
             book_id=book_id,
@@ -167,7 +167,7 @@ def update_my_book(
                 "updated_at": shelf.updated_at,
             }
 
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
 
         if payload.status == "reading" and shelf.started_at is None:
             shelf.started_at = now
