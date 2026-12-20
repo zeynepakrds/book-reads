@@ -63,6 +63,19 @@ def test_activity_shows_friends_only(client: TestClient, content: Session, ayse,
     assert "email" not in friend and "user_id" not in body["feed"][0]
 
 
+def test_activity_shows_xp_only_on_the_first_round_of_a_book(
+    client: TestClient, content: Session, ayse, member_factory, clock
+) -> None:
+    """K2: aynı kitabın tekrar turları akışta 0 XP görünür; XP'yi ilk tur kazanmıştır."""
+    mert = member_factory("mert")
+    befriend(client, ayse, mert)
+    assert play_round(client, mert, content)["xp_gained"] == 15
+    clock.advance(60)
+    assert play_round(client, mert, content)["xp_gained"] == 0
+    feed = client.get("/api/v1/friends/activity", headers=ayse.auth).json()["feed"]
+    assert [item["xp_gained"] for item in feed] == [0, 15]  # yeniden eskiye
+
+
 def test_activity_requires_a_member(client: TestClient) -> None:
     assert client.get("/api/v1/friends/activity").status_code == 401
 

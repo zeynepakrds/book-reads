@@ -43,16 +43,48 @@ def _friends(session: Session, me: uuid.UUID) -> list[tuple[uuid.UUID, User]]:
 #: Oyunlaştırma tablosu ORM'de tanımlı değil (oyunlaştırma deposu ham SQL kullanır);
 #: türleri doğru bağlansın diye (SQLite'ta UUID) hafif bir tablo tanımı kullanılır.
 _COMPLETED_QUIZZES = table(
-    "user_completed_quizzes", column("quiz_id", Uuid), column("awarded_xp", Integer)
+    "user_completed_quizzes",
+    column("user_id", Uuid),
+    column("quiz_id", Uuid),
+    column("awarded_xp", Integer),
 )
 
 
-def _xp_by_quiz(session: Session, quiz_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
-    if not quiz_ids:
+def _xp_by_attempt(session: Session, attempts: list[QuizAttempt]) -> dict[uuid.UUID, int]:
+    """Her turun kazandırdığı XP.
+
+    K2: quiz XP'si üye ve kitap başına bir kez verilir (``quiz_id`` = kitabın kimliği). XP'yi
+    o üyenin o kitapta İLK bitirdiği tur kazanmıştır; sonraki turlar 0 XP'dir.
+    """
+    if not attempts:
         return {}
+    users = {a.user_id for a in attempts}
+    books = {a.book_id for a in attempts}
     t = _COMPLETED_QUIZZES
-    rows = session.execute(select(t.c.quiz_id, t.c.awarded_xp).where(t.c.quiz_id.in_(quiz_ids))).all()
-    return {qid: int(xp) for qid, xp in rows}
+    awarded = {
+        (uid, bid): int(xp)
+        for uid, bid, xp in session.execute(
+            select(t.c.user_id, t.c.quiz_id, t.c.awarded_xp).where(
+                t.c.user_id.in_(users), t.c.quiz_id.in_(books)
+            )
+        ).all()
+    }
+    # Üye+kitap başına ilk biten tur (aynı anda bitenlerde kimliğe göre tek bir tur seçilir).
+    first: dict[tuple[uuid.UUID, uuid.UUID], uuid.UUID] = {}
+    for aid, uid, bid in session.execute(
+        select(QuizAttempt.id, QuizAttempt.user_id, QuizAttempt.book_id)
+        .where(
+            QuizAttempt.user_id.in_(users),
+            QuizAttempt.book_id.in_(books),
+            QuizAttempt.finished_at.is_not(None),
+        )
+        .order_by(QuizAttempt.finished_at, QuizAttempt.id)
+    ).all():
+        first.setdefault((uid, bid), aid)
+    return {
+        a.id: awarded.get((a.user_id, a.book_id), 0) if first.get((a.user_id, a.book_id)) == a.id else 0
+        for a in attempts
+    }
 
 
 def _activities(session: Session, user_ids: list[uuid.UUID], limit: int) -> list[dict[str, Any]]:
@@ -65,7 +97,7 @@ def _activities(session: Session, user_ids: list[uuid.UUID], limit: int) -> list
         .order_by(QuizAttempt.finished_at.desc())
         .limit(limit)
     ).all()
-    xp = _xp_by_quiz(session, [a.id for a, _, _ in rows])
+    xp = _xp_by_attempt(session, [a for a, _, _ in rows])
     return [
         {
             "user_id": a.user_id,

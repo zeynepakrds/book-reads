@@ -37,6 +37,23 @@ def correct_of(session: Session, question_id: str) -> int:
     return session.get(QuizQuestion, uuid.UUID(question_id)).correct_index
 
 
+def play_perfect(client: TestClient, content: Session, member, slug: str = "1984", mode: str = "tek") -> dict:
+    """Bir turu baştan sona tam doğru oynar; bitiş özetini döner."""
+    started = start(client, member, slug, mode)
+    assert started.status_code == 201, started.text
+    attempt = started.json()["attempt_id"]
+    for i, q in enumerate(started.json()["questions"]):
+        if i:
+            nxt(client, member, attempt)
+        res = answer(client, member, attempt, q["id"], correct_of(content, q["id"])).json()
+    assert res["done"] is True
+    return res["summary"]
+
+
+def total_xp(client: TestClient, member) -> int:
+    return client.get("/api/v1/gamification/me", headers=member.auth).json()["total_xp"]
+
+
 # --------------------------------------------------------------------------- sorular
 
 
@@ -99,6 +116,7 @@ def test_full_round_awards_engine_xp_not_score_based_xp(
     summary = res["summary"]
     assert summary["correct_count"] == 3 and summary["total"] == 4
     assert summary["xp_gained"] == 15  # 3 doğru × 5 XP (config/gamification.yaml)
+    assert summary["xp_already_awarded"] is False
     assert summary["total_xp"] == 15
     assert summary["score"] == total_score  # puan yalnızca gösterim
     assert summary["streak"] == 0  # quiz seriyi etkilemez
@@ -204,9 +222,52 @@ def test_finished_round_is_closed_and_xp_is_given_once(
     res = answer(client, ayse, attempt, q["id"], 0)
     assert res.status_code == 409 and res.json()["error"]["code"] == "attempt_finished"
     assert nxt(client, ayse, attempt).json() == {"ok": False}
-    # Aynı tur ikinci kez kaydedilmez
+    # Aynı kitap ikinci kez kaydedilmez. (Eskiden burada turun kimliği kullanılıyordu; K2
+    # kararından beri XP hakkı kitap başınadır, kayıt anahtarı kitabın kimliğidir.)
     service = client.app.state.gamification_service
-    assert service.record_quiz(ayse.user_id, attempt, 4, 4).recorded is False
+    book_id = client.get("/api/v1/books/by-slug/1984").json()["id"]
+    assert service.record_quiz(ayse.user_id, book_id, 4, 4).recorded is False
+
+
+# K2: her üye her kitabın quiz'inden yalnızca ilk bitirdiği turda XP alır.
+
+
+def test_replaying_the_same_book_gives_xp_only_once(client: TestClient, content: Session, ayse, clock) -> None:
+    first = play_perfect(client, content, ayse)
+    assert first["xp_gained"] == 20 and first["xp_already_awarded"] is False
+    for _ in range(2):
+        again = play_perfect(client, content, ayse)
+        # Tur normal oynanır ve puanı gösterilir, ama XP verilmez.
+        assert again["correct_count"] == 4 and again["score"] > 0
+        assert again["xp_gained"] == 0 and again["xp_already_awarded"] is True
+        assert again["total_xp"] == 20
+        assert again["new_badges"] == []
+    assert total_xp(client, ayse) == 20  # 20 + 0 + 0, eskiden 60'tı
+
+
+def test_duel_then_single_share_one_xp_award(client: TestClient, content: Session, ayse, clock) -> None:
+    duel = play_perfect(client, content, ayse, mode="duello")
+    assert duel["xp_gained"] == 20 and duel["xp_already_awarded"] is False
+    single = play_perfect(client, content, ayse, mode="tek")
+    assert single["xp_gained"] == 0 and single["xp_already_awarded"] is True
+    assert total_xp(client, ayse) == 20
+
+
+def test_different_books_each_give_xp(client: TestClient, content: Session, ayse, clock) -> None:
+    assert play_perfect(client, content, ayse, "1984")["xp_gained"] == 20
+    other = play_perfect(client, content, ayse, "hayvan-ciftligi")
+    assert other["xp_gained"] == 20 and other["xp_already_awarded"] is False
+    assert total_xp(client, ayse) == 40
+
+
+def test_two_members_on_the_same_book_both_get_xp(
+    client: TestClient, content: Session, ayse, member_factory, clock
+) -> None:
+    mert = member_factory("mert")
+    assert play_perfect(client, content, ayse)["xp_gained"] == 20
+    theirs = play_perfect(client, content, mert)
+    assert theirs["xp_gained"] == 20 and theirs["xp_already_awarded"] is False
+    assert total_xp(client, ayse) == 20 and total_xp(client, mert) == 20
 
 
 def test_duel_mode_is_recorded_like_single(client: TestClient, content: Session, ayse, clock) -> None:

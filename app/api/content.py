@@ -111,16 +111,23 @@ def _limit(request: Request, name: str, key: str, message: str) -> None:
 
 
 def _finish(request: Request, user: User, attempt: QuizAttempt) -> dict:
-    """Turun XP'sini oyunlaştırma motoruna yazar; yeni rozetleri önceki durumla kıyaslar."""
+    """Turun XP'sini oyunlaştırma motoruna yazar; yeni rozetleri önceki durumla kıyaslar.
+
+    Takım kararı K2: her üye bir kitabın quiz'inden yalnızca İLK bitirdiği turda XP alır; tek
+    ve düello modu aynı hakkı paylaşır. Bu yüzden ``quiz_id`` turun kimliği değil, kitabın
+    kimliğidir (``user_completed_quizzes.quiz_id`` UUID sütunu, migration 0004). Sonraki
+    turlar normal oynanır ve puanı gösterilir, ama XP 0'dır ve ``xp_already_awarded`` true döner.
+    """
     reader = request.app.state.gamification_read_service
     uid = str(user.id)
     before = {b["code"] for b in reader.profile(uid)["badges"] if b["earned"]}
     result = request.app.state.gamification_service.record_quiz(
-        uid, str(attempt.id), attempt.correct_count, len(attempt.question_ids)
+        uid, str(attempt.book_id), attempt.correct_count, len(attempt.question_ids)
     )
     after = reader.profile(uid)
     return {
         "xp_gained": result.awarded_xp,
+        "xp_already_awarded": not result.recorded,
         "total_xp": result.total_xp,
         "level": result.current_level,
         "leveled_up": result.leveled_up,

@@ -18,7 +18,14 @@ import { toPublicQuestion } from "./content";
 
 export const QUIZ_SECONDS = 20;
 
-export type FinishSummary = { xpGained: number; totalXp: number; streak: number; newBadges: Badge[] };
+export type FinishSummary = {
+  xpGained: number;
+  /** Bu kitabın quiz XP'si daha önceki bir turda alındı; bu turda XP yok (K2: kitap başına bir kez). */
+  xpAlreadyAwarded: boolean;
+  totalXp: number;
+  streak: number;
+  newBadges: Badge[];
+};
 
 export type AnswerOutcome =
   | { ok: false; error: string }
@@ -55,6 +62,7 @@ export async function startAttempt(bookSlug: string, mode: "tek" | "duello"): Pr
 
 type BackendSummary = {
   xp_gained: number;
+  xp_already_awarded: boolean;
   total_xp: number;
   streak: number;
   new_badges: { code: string; title: string; description: string; earned: boolean }[];
@@ -88,6 +96,7 @@ export async function answerAttempt(attemptId: string, questionId: string, choic
     ...(d.summary && {
       summary: {
         xpGained: d.summary.xp_gained,
+        xpAlreadyAwarded: d.summary.xp_already_awarded === true,
         totalXp: d.summary.total_xp,
         streak: d.summary.streak,
         newBadges: d.summary.new_badges.map((b) => toBadge({ ...b, earned: true })),

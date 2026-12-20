@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion } from "motion/react";
-import { Check, Clock, RotateCcw, Sparkles, X } from "lucide-react";
+import { Check, Clock, Info, RotateCcw, Sparkles, X } from "lucide-react";
 import { answerQuestion, nextQuestion, startQuiz } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { BadgeMedal } from "@/components/BadgeMedal";
@@ -372,7 +372,19 @@ export function QuizRunner({ book, questions: initialQuestions, opponent, autoSt
           puan, {total} sorudan {correctCount} doğru
         </p>
 
-        {summary && (
+        {summary?.xpAlreadyAwarded && (
+          <motion.p
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7 }}
+            role="status"
+            className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm font-semibold text-white/85"
+          >
+            <Info size={16} aria-hidden /> Bu kitabın quiz&apos;inden XP&apos;ni zaten aldın.
+          </motion.p>
+        )}
+
+        {summary && !summary.xpAlreadyAwarded && (
           <motion.p
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
