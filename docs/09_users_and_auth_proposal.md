@@ -32,6 +32,8 @@
 
 Web'in güvenlik modeli iyi kurulmuş: özetlenmiş oturum anahtarı, HttpOnly çerez, sabit süreli karşılaştırma. Öneri bu modeli **korumak** üzerine kurulu.
 
+> **Güncelleme (Aralık 2026):** Bu tablo, öneri yazıldığı zamanki web'i anlatır. Seçenek B uygulandı: `password.ts` ve web'in JSON deposu kaldırıldı. Şifreler aynı biçimle (`scrypt:N:r:p:tuz:özet`, N=32768, r=8, p=1) artık backend'de `app/core/auth/passwords.py` içinde özetlenip doğrulanır; üyeler ve oturumlar `users` / `user_sessions` tablolarındadır. Eski üyeler `python -m app.scripts.import_web_data` ile şifreleri değişmeden taşındı (bkz. `docs/10` Bölüm 5).
+
 ---
 
 ## 3. Karar 1: Kim kimlik doğrular?
@@ -72,6 +74,10 @@ Giriş, kayıt ve oturum FastAPI'de. Oturum anahtarı bugünkü gibi rastgele 25
 * Kitap API'sindeki `require_admin` (`app/api/deps.py`) yalnızca bu oturumu kontrol edecek şekilde değişir. `BOOKS_ADMIN_TOKEN` komut satırı betikleri ve CI için kalabilir ya da kaldırılabilir.
 
 Alternatif: bugünkü gibi ortam değişkeninde tek yönetici. Basit, ama yönetici başka kullanıcıların tablolarıyla ilişkilendirilemez ve denetim kaydı kişiye bağlanamaz.
+
+> **Güncelleme (Aralık 2026):** Öneri `users.role` ile uygulandı, ama komut farklı oldu: `make_admin` betiği yazılmadı; rol `python -m app.scripts.users set-role <kullanıcı_adı> admin` ile verilir (`member` yapılınca yönetici oturumları kapanır). Web'deki `scripts/admin-kur.mjs` ve `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` kaldırıldı. Yönetici paneli ayrı bir yönetici oturumuyla açılır (`POST /api/v1/admin/login`, `user_sessions.kind = 'admin'`, 8 saat / 45 dk hareketsizlik).
+>
+> `require_admin` (`app/api/deps.py`) iki yolu da kabul eder: yönetici oturumu ya da `BOOKS_ADMIN_TOKEN` servis anahtarı. Servis anahtarı betikler ve CI için kaldı; boş bırakılırsa yalnızca yönetici oturumu çalışır. Web servis anahtarını kullanmaz, yöneticinin kendi oturumunu iletir. Böylece `docs/06` Açık Konu 1 (yönetici yetkisi) uygulanmış durumdadır.
 
 ---
 

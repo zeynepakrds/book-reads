@@ -6,8 +6,9 @@ import { BookFilter } from "@/components/admin/BookFilter";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { aBtn, aBtnPrimary, aCard } from "@/components/admin/styles";
 import { ConfirmForm } from "@/components/admin/ui";
+import { listAdminQuestions } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { read } from "@/lib/server/db";
+import { getBooks } from "@/lib/server/content";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Sorular" };
@@ -20,12 +21,10 @@ export default async function AdminQuestions({
   await requireAdmin();
   const { kitap, durum } = await searchParams;
 
-  const { books, questions } = await read((d) => ({
-    books: d.books.map((b) => ({ slug: b.slug, title: b.title })),
-    questions: d.questions.filter((q) => !kitap || q.bookSlug === kitap),
-  }));
+  const books = (await getBooks()).map((b) => ({ slug: b.slug, title: b.title }));
   const titleOf = new Map(books.map((b) => [b.slug, b.title]));
   const selected = kitap && titleOf.has(kitap) ? kitap : undefined;
+  const questions = await listAdminQuestions(selected);
 
   return (
     <>
@@ -53,8 +52,7 @@ export default async function AdminQuestions({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-ink-soft">
-                    {n + 1}. {!selected && <>{titleOf.get(q.bookSlug) ?? q.bookSlug} · </>}
-                    <span className="font-mono">{q.id}</span>
+                    {n + 1}. {!selected && <>{titleOf.get(q.bookSlug) ?? q.bookSlug}</>}
                   </p>
                   <p className="mt-1 font-semibold">{q.text}</p>
                 </div>
@@ -62,7 +60,7 @@ export default async function AdminQuestions({
                   <Link href={`/yonetim/sorular/${q.id}`} className={aBtn}>
                     <Pencil size={14} aria-hidden /> Düzenle
                   </Link>
-                  <ConfirmForm action={deleteQuestionAction} fields={{ id: q.id }} message="Bu soru silinsin mi? Bu işlem geri alınamaz.">
+                  <ConfirmForm action={deleteQuestionAction} fields={{ id: q.id, ...(selected ? { kitap: selected } : {}) }} message="Bu soru silinsin mi? Bu işlem geri alınamaz.">
                     <Trash2 size={14} aria-hidden /> Sil
                   </ConfirmForm>
                 </div>

@@ -142,7 +142,7 @@ function Feed({ items }: { items: FriendFeedItem[] }) {
 export default async function FriendsPage() {
   const user = await getCurrentUser();
   if (!user) return <GuestFriends />;
-  const { friends, incoming, outgoing, feed } = await getOverview(user.id);
+  const { friends, incoming, outgoing, feed } = await getOverview();
 
   return (
     <div className={`${container} py-12 sm:py-16`}>

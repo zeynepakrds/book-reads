@@ -23,7 +23,7 @@ export default async function ChallengesPage() {
         icon={Target}
         tone="#ff8a3d"
         title="Meydan okuma"
-        description="Bir kitap seç, sorularını çöz. Doğru ve hızlı cevaplar daha çok puan getirir; kusursuz bir tur rozet kazandırır."
+        description="Bir kitap seç, sorularını çöz. Doğru ve hızlı cevaplar daha çok puan getirir; her doğru cevap hesabına XP yazar."
       />
 
       {!user && (

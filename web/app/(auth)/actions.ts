@@ -7,17 +7,17 @@ import { check, consume, record, reset } from "@/lib/server/rate-limit";
 import { clientIp } from "@/lib/server/request";
 import {
   createUser,
-  createUserSession,
   destroyCurrentUserSession,
   EMAIL_RE,
   isReservedUsername,
   USERNAME_RE,
   verifyUserLogin,
 } from "@/lib/server/users";
-import { cleanText } from "@/lib/server/validate";
+import { cleanText, mapFields } from "@/lib/server/validate";
 
 /**
- * Üye girişi / kaydı / çıkışı.
+ * Üye girişi / kaydı / çıkışı. Hesaplar ve oturumlar backend'de (`/api/v1/auth`);
+ * backend'in verdiği oturum anahtarı httpOnly çereze yazılır (bkz. lib/server/api.ts).
  *
  * Başarılı olunca yönlendirmeyi tarayıcı yapar (önce maskotun "hoş geldin"
  * animasyonu oynar). Gidilecek adres burada `safeNext` ile süzülür: sadece
@@ -72,8 +72,11 @@ export async function loginUser(prev: AuthState, fd: FormData): Promise<AuthStat
     };
   }
 
-  const user = await verifyUserLogin(identifier, password);
-  if (!user) {
+  const result = await verifyUserLogin(identifier, password, remember);
+  if (!result.ok) {
+    if (result.status === 429 || result.status >= 500) {
+      return { status: "error", attempt, error: result.message, values: { identifier } };
+    }
     for (const l of limits) record(l.key);
     await sleep(250 + randomInt(300));
     // Hangisinin yanlış olduğu bilerek söylenmez (hesap var mı yok mu anlaşılmasın).
@@ -82,8 +85,7 @@ export async function loginUser(prev: AuthState, fd: FormData): Promise<AuthStat
 
   reset(limits[0].key);
   reset(limits[1].key);
-  await createUserSession(user.id, remember);
-  return { status: "success", attempt, name: user.displayName, next };
+  return { status: "success", attempt, name: result.user.displayName, next };
 }
 
 export async function registerUser(prev: AuthState, fd: FormData): Promise<AuthState> {
@@ -117,15 +119,12 @@ export async function registerUser(prev: AuthState, fd: FormData): Promise<AuthS
   }
 
   const created = await createUser({ username, email, password });
-  if ("error" in created) {
-    const fe: Record<string, string> =
-      created.error === "username"
-        ? { kullanici: "Bu kullanıcı adı alınmış. Başka bir tane dene." }
-        : { eposta: "Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene." };
+  if (!created.ok) {
+    const fe = mapFields(created.fields, { username: "kullanici", email: "eposta", password: "sifre", accept_terms: "kurallar" });
+    if (!Object.keys(fe).length) return { status: "error", attempt, error: created.message, values };
     return { status: "error", attempt, error: "Birkaç şeyi düzeltmemiz lazım.", fieldErrors: fe, values };
   }
 
-  await createUserSession(created.user.id, true);
   return { status: "success", attempt, name: created.user.displayName, next };
 }
 

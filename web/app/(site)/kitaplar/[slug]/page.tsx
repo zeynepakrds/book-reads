@@ -5,9 +5,12 @@ import { ChevronRight, Swords, Target } from "lucide-react";
 import { BookCover } from "@/components/BookCover";
 import { BookTabs } from "@/components/BookTabs";
 import { Difficulty } from "@/components/Difficulty";
+import { ShelfButtons } from "@/components/ShelfButtons";
 import { btnPrimary, btnSecondary, container } from "@/components/ui";
 import { getCategory } from "@/lib/categories";
 import { getBook, getBooks, getCommentsForBook } from "@/lib/server/content";
+import { getShelves } from "@/lib/server/reading";
+import { getCurrentUser } from "@/lib/server/users";
 
 export async function generateMetadata({
   params,
@@ -24,7 +27,8 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   const book = await getBook(slug);
   if (!book) notFound();
 
-  const [books, comments] = await Promise.all([getBooks(), getCommentsForBook(slug)]);
+  const [books, comments, user] = await Promise.all([getBooks(), getCommentsForBook(slug), getCurrentUser()]);
+  const shelf = user ? ((await getShelves()).find((s) => s.bookId === book.id)?.status ?? null) : null;
   const category = getCategory(book.category);
   const others = books.filter((b) => b.slug !== book.slug);
   const related = [
@@ -96,6 +100,10 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             <Link href="/duello" className={btnSecondary}>
               <Swords size={18} aria-hidden /> Düelloya davet et
             </Link>
+          </div>
+
+          <div className="mt-6">
+            <ShelfButtons bookId={book.id} status={shelf} loggedIn={Boolean(user)} next={`/kitaplar/${book.slug}`} />
           </div>
 
           <div className="mt-12">

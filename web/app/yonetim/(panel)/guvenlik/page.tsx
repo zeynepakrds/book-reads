@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import { Check, LogOut } from "lucide-react";
 import { revokeOtherSessionsAction } from "@/app/yonetim/actions";
-import { AuditTable } from "@/components/admin/AuditTable";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { aBtnDanger, aCard, aTd, aTh } from "@/components/admin/styles";
 import { ConfirmForm } from "@/components/admin/ui";
-import { listAudit, listSessions, requireAdmin } from "@/lib/server/auth";
+import { listSessions, requireAdmin } from "@/lib/server/auth";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Güvenlik" };
 
 const protections = [
-  "Şifre düz metin olarak hiçbir yerde saklanmaz; sadece scrypt özeti tutulur.",
-  "Hatalı girişler IP, kullanıcı adı ve toplam sayıya göre sınırlanır (15 dakikada 5 deneme).",
-  "Oturum çerezi HttpOnly ve SameSite=Strict; canlıda Secure ve __Host- önekli.",
+  "Şifre düz metin olarak hiçbir yerde saklanmaz; backend sadece scrypt özeti tutar.",
+  "Hatalı girişler IP, kullanıcı adı ve toplam sayıya göre hem web'de hem backend'de sınırlanır.",
+  "Oturum anahtarı HttpOnly ve SameSite=Strict çerezde; canlıda Secure ve __Host- önekli. Tarayıcıdaki JavaScript okuyamaz.",
   "Oturumlar 45 dakika işlem yapılmazsa, en geç 8 saat sonra kendiliğinden kapanır.",
   "Her yönetim sayfası ve eylemi oturumu sunucuda yeniden doğrular.",
   "İçerik Güvenliği Politikası (CSP) nonce ile: sızdırılmış betikler çalışmaz.",
@@ -31,11 +30,11 @@ function shortAgent(ua: string) {
 export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ durum?: string }> }) {
   const session = await requireAdmin();
   const { durum } = await searchParams;
-  const [sessions, audit] = await Promise.all([listSessions(), listAudit(60)]);
+  const sessions = await listSessions();
 
   return (
     <>
-      <PageTitle title="Güvenlik" description="Açık oturumlar, giriş denemeleri ve içerik değişikliklerinin kaydı." status={durum} />
+      <PageTitle title="Güvenlik" description="Açık yönetici oturumların ve etkin korumalar." status={durum} />
 
       <section className={aCard} aria-labelledby="oturumlar">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -64,11 +63,11 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {sessions.map((s, i) => (
-                <tr key={i}>
+              {sessions.map((s) => (
+                <tr key={s.id}>
                   <td className={aTd}>
                     {shortAgent(s.userAgent)}
-                    {s.idHash === session.idHash && (
+                    {s.current && (
                       <span className="ml-2 rounded-md bg-teal/12 px-2 py-0.5 text-xs font-semibold text-teal">Bu cihaz</span>
                     )}
                   </td>
@@ -80,13 +79,6 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </div>
-      </section>
-
-      <section className={`${aCard} mt-6`} aria-labelledby="kayitlar">
-        <h2 id="kayitlar" className="border-b border-line px-4 py-3 font-semibold">
-          Güvenlik kayıtları
-        </h2>
-        <AuditTable entries={audit} />
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -109,12 +101,11 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
             Şifre değiştirme
           </h2>
           <p className="mt-2 text-sm text-ink-soft">
-            Şifre, güvenlik gereği panelden değil sunucudan değiştirilir. Proje klasöründe şunu çalıştır ve sunucuyu yeniden başlat:
+            Yönetici, yönetici rolü verilmiş bir üye hesabıdır. Şifreni sitedeki hesabınla aynı şekilde değiştirirsin
+            (backend: <code className="font-mono text-xs">POST /api/v1/users/me/password</code>); şifre değişince diğer oturumlar kapanır.
           </p>
-          <code className="mt-3 block rounded-lg bg-wall px-3 py-2 font-mono text-xs">npm run admin:kur -- {session.username}</code>
-          <p className="mt-3 text-sm text-ink-soft">
-            Komut güçlü, rastgele bir şifre üretip ekrana yazar. Kullanıcı adı değişirse bütün açık oturumlar kendiliğinden kapanır.
-          </p>
+          <p className="mt-3 text-sm text-ink-soft">Bir üyeye yönetici rolü sunucuda şu komutla verilir:</p>
+          <code className="mt-2 block rounded-lg bg-wall px-3 py-2 font-mono text-xs">python -m app.scripts.users set-role {session.username} admin</code>
         </section>
       </div>
     </>

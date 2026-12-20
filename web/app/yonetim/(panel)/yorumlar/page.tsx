@@ -7,8 +7,9 @@ import { BookFilter } from "@/components/admin/BookFilter";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { aCard } from "@/components/admin/styles";
 import { ConfirmForm } from "@/components/admin/ui";
+import { listAdminComments } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { read } from "@/lib/server/db";
+import { getBooks } from "@/lib/server/content";
 import { timeAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Yorumlar" };
@@ -21,20 +22,16 @@ export default async function AdminComments({
   await requireAdmin();
   const { kitap, durum } = await searchParams;
 
-  const { books, comments } = await read((d) => ({
-    books: d.books.map((b) => ({ slug: b.slug, title: b.title })),
-    comments: d.comments
-      .filter((c) => !kitap || c.bookSlug === kitap)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
-  }));
+  const books = (await getBooks()).map((b) => ({ slug: b.slug, title: b.title }));
   const titleOf = new Map(books.map((b) => [b.slug, b.title]));
   const selected = kitap && titleOf.has(kitap) ? kitap : undefined;
+  const { total, items: comments } = await listAdminComments(selected);
 
   return (
     <>
       <PageTitle
         title="Yorumlar"
-        description={`${comments.length} yorum, en yeniler üstte. Uygunsuz yorumları buradan kaldırabilirsin.`}
+        description={`${total} yorum, en yeniler üstte. Uygunsuz yorumları buradan kaldırabilirsin.`}
         status={durum}
       />
 

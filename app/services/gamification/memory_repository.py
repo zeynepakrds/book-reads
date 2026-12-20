@@ -29,6 +29,7 @@ class _Data:
     events: dict[tuple[str, str], ReadingEvent] = field(default_factory=dict)
     completed_books: dict[tuple[str, str], int] = field(default_factory=dict)
     streak_events: dict[tuple[str, date], str] = field(default_factory=dict)
+    completed_quizzes: dict[tuple[str, str], int] = field(default_factory=dict)
 
 
 class MemoryGamificationRepository:
@@ -145,3 +146,12 @@ class _MemoryTransaction:
 
     def save_user_state(self, record: UserGamificationRecord) -> None:
         self._d.states[record.user_id] = record
+
+    def insert_quiz_completion(
+        self, user_id: str, quiz_id: str, correct_answers: int, total_questions: int, awarded_xp: int,
+    ) -> bool:
+        key = (user_id, quiz_id)
+        if key in self._d.completed_quizzes:
+            return False
+        self._d.completed_quizzes[key] = awarded_xp
+        return True

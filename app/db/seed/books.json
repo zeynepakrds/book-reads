@@ -1,5 +1,5 @@
 {
-  "_kaynak": "web/lib/data/books.ts (seedBooks) — app/scripts/seed_books.py ile kataloğa aktarılır. Web dosyası değişirse bu dosya yeniden üretilmelidir; tests/test_books/test_seed.py farkı yakalar.",
+  "_kaynak": "Başlangıç kataloğu (8 kitap). app/scripts/seed_books.py ile kataloğa aktarılır. Kaynak bu dosyadır (eskiden web/lib/data/books.ts'den üretilirdi; o dosya kaldırıldı).",
   "books": [
     {
       "slug": "1984",

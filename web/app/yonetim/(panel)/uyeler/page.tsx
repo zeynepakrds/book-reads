@@ -5,8 +5,8 @@ import { Avatar } from "@/components/Avatar";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { aBtn, aCard, aTd, aTh } from "@/components/admin/styles";
 import { ConfirmForm } from "@/components/admin/ui";
+import { listMembers } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { read } from "@/lib/server/db";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Üyeler" };
@@ -14,33 +14,14 @@ export const metadata: Metadata = { title: "Üyeler" };
 export default async function AdminMembers({ searchParams }: { searchParams: Promise<{ durum?: string }> }) {
   await requireAdmin();
   const { durum } = await searchParams;
-  const now = Date.now();
-
-  // Şifre özetleri bu sayfaya hiç alınmaz.
-  const rows = await read((d) =>
-    d.users
-      .map((u) => ({
-        id: u.id,
-        username: u.username,
-        email: u.email,
-        displayName: u.displayName,
-        color: u.color,
-        icon: u.icon,
-        xp: u.xp,
-        quizzes: u.quizzesCompleted,
-        createdAt: u.createdAt,
-        lastLoginAt: u.lastLoginAt,
-        sessions: d.userSessions.filter((s) => s.userId === u.id && s.expiresAt > now).length,
-        comments: d.comments.filter((c) => c.userId === u.id).length,
-      }))
-      .sort((a, b) => b.createdAt - a.createdAt),
-  );
+  // Şifre özetleri backend'den hiç gelmez.
+  const { total, items: rows } = await listMembers();
 
   return (
     <>
       <PageTitle
         title="Üyeler"
-        description={`${rows.length} üye, en yeniler üstte. Şifreler burada da görünmez; sadece özetleri saklanır.`}
+        description={`${total} üye, en yeniler üstte. Şifreler burada da görünmez; sadece özetleri saklanır.`}
         status={durum}
       />
 
@@ -50,8 +31,8 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
             <tr>
               <th className={aTh}>Üye</th>
               <th className={aTh}>E-posta</th>
-              <th className={`${aTh} text-right`}>XP</th>
-              <th className={`${aTh} text-right`}>Tur</th>
+              <th className={aTh}>Rol</th>
+              <th className={`${aTh} text-right`}>Yorum</th>
               <th className={aTh}>Kayıt</th>
               <th className={aTh}>Son giriş</th>
               <th className={`${aTh} text-right`}>İşlemler</th>
@@ -70,8 +51,8 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                   </div>
                 </td>
                 <td className={`${aTd} max-w-[220px] truncate`}>{u.email}</td>
-                <td className={`${aTd} text-right tabular-nums`}>{u.xp.toLocaleString("tr-TR")}</td>
-                <td className={`${aTd} text-right tabular-nums`}>{u.quizzes}</td>
+                <td className={aTd}>{u.role === "admin" ? "Yönetici" : "Üye"}</td>
+                <td className={`${aTd} text-right tabular-nums`}>{u.comments}</td>
                 <td className={`${aTd} whitespace-nowrap text-ink-soft`}>{formatDateTime(u.createdAt)}</td>
                 <td className={`${aTd} whitespace-nowrap text-ink-soft`}>
                   {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}
@@ -89,6 +70,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                         <LogOut size={14} aria-hidden /> Oturumları kapat
                       </ConfirmForm>
                     )}
+                    {u.role !== "admin" && (
                     <ConfirmForm
                       action={deleteUserAction}
                       fields={{ id: u.id }}
@@ -96,6 +78,7 @@ export default async function AdminMembers({ searchParams }: { searchParams: Pro
                     >
                       <Trash2 size={14} aria-hidden /> Sil
                     </ConfirmForm>
+                    )}
                   </div>
                 </td>
               </tr>

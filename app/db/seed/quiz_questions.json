@@ -1,0 +1,453 @@
+{
+  "_source": "Başlangıç soruları. app/scripts/seed_content.py ile aktarılır. Kaynak bu dosyadır (eskiden web/lib/data/{questions,answers}.ts idi; o dosyalar kaldırıldı).",
+  "questions": [
+    {
+      "key": "1984-1",
+      "book_slug": "1984",
+      "position": 1,
+      "text": "Romanın ana karakterinin adı nedir?",
+      "options": [
+        "O'Brien",
+        "Winston Smith",
+        "Big Brother",
+        "Parsons"
+      ],
+      "correct_index": 1,
+      "explanation": "Winston Smith, Hakikat Bakanlığı'nda çalışan ve Parti'ye karşı gizlice düşünmeye başlayan kahramandır."
+    },
+    {
+      "key": "1984-2",
+      "book_slug": "1984",
+      "position": 2,
+      "text": "Parti'nin düşünceyi daraltmak için kelime dağarcığını azalttığı yapay dil hangisidir?",
+      "options": [
+        "Eskikonuş",
+        "Esperanto",
+        "Yenikonuş",
+        "Volapük"
+      ],
+      "correct_index": 2,
+      "explanation": "Yenikonuş'ta kelimeler azaldıkça, aykırı düşünceyi ifade etmek de zorlaşır."
+    },
+    {
+      "key": "1984-3",
+      "book_slug": "1984",
+      "position": 3,
+      "text": "Winston Smith hangi bakanlıkta çalışır?",
+      "options": [
+        "Sevgi Bakanlığı",
+        "Barış Bakanlığı",
+        "Bolluk Bakanlığı",
+        "Hakikat Bakanlığı"
+      ],
+      "correct_index": 3,
+      "explanation": "Hakikat Bakanlığı'nda geçmişe ait kayıtlar, Parti'nin işine gelecek biçimde yeniden yazılır."
+    },
+    {
+      "key": "1984-4",
+      "book_slug": "1984",
+      "position": 4,
+      "text": "Winston'ın gizli bir ilişki yaşadığı kadın kimdir?",
+      "options": [
+        "Katharine",
+        "Bayan Parsons",
+        "Julia",
+        "Winston'ın annesi"
+      ],
+      "correct_index": 2,
+      "explanation": "Julia, Winston'ın Parti'ye karşı yasak ilişki yaşadığı kadındır."
+    },
+    {
+      "key": "simyaci-1",
+      "book_slug": "simyaci",
+      "position": 1,
+      "text": "Santiago'nun mesleği nedir?",
+      "options": [
+        "Çoban",
+        "Tüccar",
+        "Denizci",
+        "Simyacı"
+      ],
+      "correct_index": 0,
+      "explanation": "Santiago, İspanya'nın Endülüs bölgesinde koyunlarını otlatan genç bir çobandır."
+    },
+    {
+      "key": "simyaci-2",
+      "book_slug": "simyaci",
+      "position": 2,
+      "text": "Santiago'nun düşünde hazine hangi yapıların yakınında görünür?",
+      "options": [
+        "Kalelerin",
+        "Piramitlerin",
+        "Tapınakların",
+        "Kulelerin"
+      ],
+      "correct_index": 1,
+      "explanation": "Düşündeki hazine, onu Mısır'daki piramitlere doğru yola çıkarır."
+    },
+    {
+      "key": "simyaci-3",
+      "book_slug": "simyaci",
+      "position": 3,
+      "text": "Santiago'nun vahada âşık olduğu kadın kimdir?",
+      "options": [
+        "Layla",
+        "Sara",
+        "Fatima",
+        "Miriam"
+      ],
+      "correct_index": 2,
+      "explanation": "Çöl vahasında tanıştığı Fatima, Santiago'nun âşık olduğu kadındır."
+    },
+    {
+      "key": "simyaci-4",
+      "book_slug": "simyaci",
+      "position": 4,
+      "text": "Hazine sonunda nerede bulunur?",
+      "options": [
+        "Piramitlerin tam dibinde",
+        "Bir vahadaki hurma ağacının altında",
+        "Tanca'daki pazar yerinde",
+        "Yola çıktığı yerin yakınındaki terk edilmiş kilisede"
+      ],
+      "correct_index": 3,
+      "explanation": "Hazine, Santiago'nun yolculuğa başladığı yere çok yakın, terk edilmiş kilisenin yanında çıkar."
+    },
+    {
+      "key": "suc-ve-ceza-1",
+      "book_slug": "suc-ve-ceza",
+      "position": 1,
+      "text": "Romanın başkahramanı kimdir?",
+      "options": [
+        "Razumihin",
+        "Marmeladov",
+        "Raskolnikov",
+        "Svidrigaylov"
+      ],
+      "correct_index": 2,
+      "explanation": "Rodion Raskolnikov, romanın başkahramanı olan yoksul eski hukuk öğrencisidir."
+    },
+    {
+      "key": "suc-ve-ceza-2",
+      "book_slug": "suc-ve-ceza",
+      "position": 2,
+      "text": "Raskolnikov kimi öldürür?",
+      "options": [
+        "Bir polis memurunu",
+        "Yaşlı bir tefeci kadını",
+        "Ev sahibini",
+        "Kız kardeşinin nişanlısını"
+      ],
+      "correct_index": 1,
+      "explanation": "Raskolnikov yaşlı bir tefeci kadını öldürür ve ardından vicdan azabıyla boğuşur."
+    },
+    {
+      "key": "suc-ve-ceza-3",
+      "book_slug": "suc-ve-ceza",
+      "position": 3,
+      "text": "Raskolnikov'u itirafa yönlendiren, ona şefkatle yaklaşan genç kadın kimdir?",
+      "options": [
+        "Dunya",
+        "Lizaveta",
+        "Pulheriya",
+        "Sonya"
+      ],
+      "correct_index": 3,
+      "explanation": "Sonya, Raskolnikov'un itiraf etmesinde en önemli rolü oynayan genç kadındır."
+    },
+    {
+      "key": "suc-ve-ceza-4",
+      "book_slug": "suc-ve-ceza",
+      "position": 4,
+      "text": "Raskolnikov cezasını çekmek için nereye gönderilir?",
+      "options": [
+        "Sibirya",
+        "Kafkasya",
+        "Kırım",
+        "Finlandiya"
+      ],
+      "correct_index": 0,
+      "explanation": "Roman, Raskolnikov'un Sibirya'daki sürgün yıllarıyla sona erer."
+    },
+    {
+      "key": "kucuk-prens-1",
+      "book_slug": "kucuk-prens",
+      "position": 1,
+      "text": "Küçük Prens hangi gezegenden gelmiştir?",
+      "options": [
+        "A-17",
+        "C-3",
+        "B-612",
+        "X-9"
+      ],
+      "correct_index": 2,
+      "explanation": "Küçük Prens, evinden çok küçük olan B-612 asteroidinden gelir."
+    },
+    {
+      "key": "kucuk-prens-2",
+      "book_slug": "kucuk-prens",
+      "position": 2,
+      "text": "Hikâyeyi anlatan kişinin mesleği nedir?",
+      "options": [
+        "Denizci",
+        "Pilot",
+        "Ressam",
+        "Kâşif"
+      ],
+      "correct_index": 1,
+      "explanation": "Anlatıcı, uçağı çölde arıza yapan bir pilottur."
+    },
+    {
+      "key": "kucuk-prens-3",
+      "book_slug": "kucuk-prens",
+      "position": 3,
+      "text": "Küçük Prens'e “evcilleştirmek” kavramını öğreten hayvan hangisidir?",
+      "options": [
+        "Koyun",
+        "Yılan",
+        "Kuş",
+        "Tilki"
+      ],
+      "correct_index": 3,
+      "explanation": "Tilki, evcilleştirmenin “bağ kurmak” demek olduğunu anlatır."
+    },
+    {
+      "key": "kucuk-prens-4",
+      "book_slug": "kucuk-prens",
+      "position": 4,
+      "text": "Anlatıcının uçağı nerede arıza yapar?",
+      "options": [
+        "Alpler",
+        "Amazon ormanları",
+        "Sahra Çölü",
+        "Himalayalar"
+      ],
+      "correct_index": 2,
+      "explanation": "Pilot, Sahra Çölü'nde mecburi iniş yapar ve Küçük Prens'le orada karşılaşır."
+    },
+    {
+      "key": "sefiller-1",
+      "book_slug": "sefiller",
+      "position": 1,
+      "text": "Jean Valjean'ın yıllarca hapis yatmasına yol açan ilk suçunda çaldığı şey nedir?",
+      "options": [
+        "Gümüş takımlar",
+        "Bir at",
+        "Ekmek",
+        "Para"
+      ],
+      "correct_index": 2,
+      "explanation": "Valjean, aç yeğenleri için bir somun ekmek çalar."
+    },
+    {
+      "key": "sefiller-2",
+      "book_slug": "sefiller",
+      "position": 2,
+      "text": "Valjean'ı yıllarca izleyen müfettiş kimdir?",
+      "options": [
+        "Javert",
+        "Thénardier",
+        "Marius",
+        "Enjolras"
+      ],
+      "correct_index": 0,
+      "explanation": "Müfettiş Javert, kanunu her şeyin üstünde tutar ve Valjean'ı hiç bırakmaz."
+    },
+    {
+      "key": "sefiller-3",
+      "book_slug": "sefiller",
+      "position": 3,
+      "text": "Valjean'ın yanına alıp büyüttüğü kız kimdir?",
+      "options": [
+        "Éponine",
+        "Cosette",
+        "Fantine",
+        "Azelma"
+      ],
+      "correct_index": 1,
+      "explanation": "Valjean, Fantine'in kızı Cosette'i yanına alıp büyütür."
+    },
+    {
+      "key": "sefiller-4",
+      "book_slug": "sefiller",
+      "position": 4,
+      "text": "Valjean'ın hayatını değiştiren merhameti gösteren kişi kimdir?",
+      "options": [
+        "Marius",
+        "Javert",
+        "Thénardier",
+        "Piskopos Myriel"
+      ],
+      "correct_index": 3,
+      "explanation": "Piskopos Myriel'in beklenmedik merhameti, Valjean'ın yeni bir hayata başlamasını sağlar."
+    },
+    {
+      "key": "hayvan-ciftligi-1",
+      "book_slug": "hayvan-ciftligi",
+      "position": 1,
+      "text": "Çiftlikteki isyan fikrini ilk ortaya atan hayvan hangisidir?",
+      "options": [
+        "Napolyon",
+        "Boxer",
+        "Yaşlı Majör",
+        "Snowball"
+      ],
+      "correct_index": 2,
+      "explanation": "Yaşlı Majör, ölmeden önce hayvanlara eşit ve özgür bir yaşam rüyasını anlatarak isyan fikrini ateşler."
+    },
+    {
+      "key": "hayvan-ciftligi-2",
+      "book_slug": "hayvan-ciftligi",
+      "position": 2,
+      "text": "Çiftliğin yönetimini sonunda ele geçiren domuz kimdir?",
+      "options": [
+        "Snowball",
+        "Napolyon",
+        "Yaşlı Majör",
+        "Benjamin"
+      ],
+      "correct_index": 1,
+      "explanation": "Napolyon, rakibi Snowball'u çiftlikten kovdurup yönetimi tek başına ele geçirir."
+    },
+    {
+      "key": "hayvan-ciftligi-3",
+      "book_slug": "hayvan-ciftligi",
+      "position": 3,
+      "text": "“Daha çok çalışacağım” diyerek her zorluğa karşılık veren at hangisidir?",
+      "options": [
+        "Mollie",
+        "Boxer",
+        "Clover",
+        "Benjamin"
+      ],
+      "correct_index": 1,
+      "explanation": "Boxer, çiftliğin en çalışkan ve en sadık hayvanıdır; emeğinin sömürülmesinin simgesidir."
+    },
+    {
+      "key": "hayvan-ciftligi-4",
+      "book_slug": "hayvan-ciftligi",
+      "position": 4,
+      "text": "İsyanın başında çiftlikten kovulan insanın adı nedir?",
+      "options": [
+        "Bay Frederick",
+        "Bay Pilkington",
+        "Bay Jones",
+        "Bay Whymper"
+      ],
+      "correct_index": 2,
+      "explanation": "Çiftliğin sahibi Bay Jones, hayvanlar isyan edince kovulur."
+    },
+    {
+      "key": "donusum-1",
+      "book_slug": "donusum",
+      "position": 1,
+      "text": "Gregor Samsa bir sabah uyandığında neye dönüşmüştür?",
+      "options": [
+        "Bir fareye",
+        "Dev bir böceğe",
+        "Bir kuşa",
+        "Bir kurda"
+      ],
+      "correct_index": 1,
+      "explanation": "Gregor, dev bir böcek olarak uyanır ve kitap bu dönüşümü açıklamaz."
+    },
+    {
+      "key": "donusum-2",
+      "book_slug": "donusum",
+      "position": 2,
+      "text": "Gregor'un mesleği nedir?",
+      "options": [
+        "Bankacı",
+        "Öğretmen",
+        "Gezgin satış temsilcisi",
+        "Gazeteci"
+      ],
+      "correct_index": 2,
+      "explanation": "Gregor, ailesinin borçlarını ödemek için çalışan gezgin bir satış temsilcisidir."
+    },
+    {
+      "key": "donusum-3",
+      "book_slug": "donusum",
+      "position": 3,
+      "text": "Dönüşümden sonra Gregor'a ilk başta bakan aile üyesi kimdir?",
+      "options": [
+        "Annesi",
+        "Babası",
+        "Hizmetçi",
+        "Kız kardeşi Grete"
+      ],
+      "correct_index": 3,
+      "explanation": "Grete, başlangıçta Gregor'un yemeğini getirir ve odasına bakar."
+    },
+    {
+      "key": "donusum-4",
+      "book_slug": "donusum",
+      "position": 4,
+      "text": "Babası, Gregor'u ne atarak yaralar?",
+      "options": [
+        "Ekmek",
+        "Taş",
+        "Elma",
+        "Kitap"
+      ],
+      "correct_index": 2,
+      "explanation": "Babası Gregor'a elma fırlatır; elmalardan biri sırtına saplanıp kalır."
+    },
+    {
+      "key": "kurk-mantolu-madonna-1",
+      "book_slug": "kurk-mantolu-madonna",
+      "position": 1,
+      "text": "Kürk Mantolu Madonna'nın yazarı kimdir?",
+      "options": [
+        "Sait Faik",
+        "Sabahattin Ali",
+        "Yaşar Kemal",
+        "Orhan Pamuk"
+      ],
+      "correct_index": 1,
+      "explanation": "Roman, Sabahattin Ali'nin 1943 tarihli eseridir."
+    },
+    {
+      "key": "kurk-mantolu-madonna-2",
+      "book_slug": "kurk-mantolu-madonna",
+      "position": 2,
+      "text": "Raif Efendi, Maria ile hangi şehirde tanışır?",
+      "options": [
+        "Paris",
+        "Viyana",
+        "Berlin",
+        "Ankara"
+      ],
+      "correct_index": 2,
+      "explanation": "Raif Efendi, Maria Puder ile Berlin'de tanışır."
+    },
+    {
+      "key": "kurk-mantolu-madonna-3",
+      "book_slug": "kurk-mantolu-madonna",
+      "position": 3,
+      "text": "Maria Puder'in mesleği nedir?",
+      "options": [
+        "Hemşire",
+        "Öğretmen",
+        "Oyuncu",
+        "Ressam"
+      ],
+      "correct_index": 3,
+      "explanation": "Maria, kendi otoportresini de yapan bir ressamdır."
+    },
+    {
+      "key": "kurk-mantolu-madonna-4",
+      "book_slug": "kurk-mantolu-madonna",
+      "position": 4,
+      "text": "Raif Efendi ile Maria'nın tanışmasına yol açan şey nedir?",
+      "options": [
+        "Bir tren yolculuğu",
+        "Bir sergide gördüğü otoportre",
+        "Ortak bir arkadaş",
+        "Bir gazete ilanı"
+      ],
+      "correct_index": 1,
+      "explanation": "Raif, bir sergide gördüğü kürk mantolu kadın otoportresi sayesinde Maria'yla tanışır."
+    }
+  ]
+}

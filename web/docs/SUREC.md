@@ -31,13 +31,13 @@ Proje, örnek verilerle çalışan bir Next.js ön yüzü olarak başladı:
 - **Maskot:** Logodaki kitap ayracı biçiminden bir karakter çizildi (SVG, görsel dosyası yok). Ana sayfada açık bir kitabın içinden el sallıyor, göz kırpıyor, gözleriyle fareyi takip ediyor.
 - **Animasyonlar:** Sayfa geçişleri, kaydırınca beliren bölümler, rafa düşen kitaplar ve quizde uçan puan eklendi. Sistemdeki "hareketi azalt" ayarına ve sitedeki "Animasyonları azalt" seçeneğine uyuyorlar.
 - **Ayarlar sayfası ve profil menüsü:** Görünen ad, avatar rengi ve simgesi, tema seçimi.
-- **Veri katmanı:** Örnek veriler sunucuda tek bir veri dosyasına taşındı (`lib/server/db.ts`). Yazmalar sıraya alınıyor ve önce geçici dosyaya yazılıyor; böylece dosya bozulmuyor. İleride veritabanına geçişte yalnızca bu dosya değişecek.
+- **Veri katmanı:** _(Güncelleme, Aralık 2026: bu JSON deposu kaldırıldı; veri artık FastAPI backend'inde. Bkz. Bölüm 8.)_ Örnek veriler sunucuda tek bir veri dosyasına taşındı (`lib/server/db.ts`). Yazmalar sıraya alınıyor ve önce geçici dosyaya yazılıyor; böylece dosya bozulmuyor. İleride veritabanına geçişte yalnızca bu dosya değişecek.
 - **Güvenlik altyapısı:**
   - Nonce tabanlı İçerik Güvenliği Politikası (CSP) ve güvenlik başlıkları eklendi.
   - Tüm form girdileri sunucuda doğrulanıyor.
   - Hız sınırlayıcı eklendi.
   - Hata sayfaları teknik ayrıntı göstermiyor.
-- **Admin paneli (`/yonetim`):**
+- **Admin paneli (`/yonetim`):** _(Güncelleme, Aralık 2026: `admin:kur` ve `.env.local`'daki şifre özeti kaldırıldı; yöneticiler backend'de `role = admin` olan üyeler. Bkz. Bölüm 8.)_
   - Şifre scrypt özeti olarak `.env.local` dosyasında duruyor; kurulumu `npm run admin:kur` komutuyla yapılıyor.
   - Oturum anahtarının sunucuda yalnızca özeti tutuluyor.
   - Hatalı girişler sınırlanıyor ve kayda geçiyor.
@@ -45,6 +45,8 @@ Proje, örnek verilerle çalışan bir Next.js ön yüzü olarak başladı:
 - **Doğrulama:** Gerçek HTTP istekleriyle 28 güvenlik testi yazıldı (oturumsuz silme, sahte çerez, CSRF, XSS, kaba kuvvet...). Hepsi geçti.
 
 ## 3. Admin hesabının düzenlenmesi
+
+> **Güncelleme (Aralık 2026):** Bu bölümdeki kurulum betiği (`--zayif` seçeneği dahil) kaldırıldı. Bkz. Bölüm 8.
 
 **İstek:** Admin kullanıcı adı değiştirilsin, şifre geliştirme süresince basit kalsın.
 **Yapılan:** Kurulum betiğine yalnızca yerel geliştirme için açıkça yazılması gereken bir `--zayif` seçeneği eklendi. Normal kullanımda 12 karakterden kısa şifre hâlâ reddediliyor; böylece kısa şifre yanlışlıkla canlıya geçemez. Canlıya çıkmadan önce şifrenin değiştirilmesi not edildi.
@@ -85,6 +87,8 @@ Maskotun tepkileri:
 - Sıra atlanamıyor, aynı soru iki kez puanlanamıyor.
 - XP, seri ve rozetler hesaba sunucuda yazılıyor.
 
+> **Güncelleme (Aralık 2026):** Turlar ve XP artık backend'de. Web'in `puan / 4` XP formülü kaldırıldı; XP oyunlaştırma motorundan gelir (doğru cevap başına 5 XP, kitap başına bir kez) ve seri yalnızca okumayla ilerler. Bkz. Bölüm 8.
+
 **Admin paneline eklenen:** Üyeler sayfası (listeleme, oturumlarını kapatma, hesap silme).
 
 **Test sırasında bulunan gerçek bir zayıflık:** `123456789012` gibi yalnızca rakamdan oluşan şifreler başta kabul ediliyordu. Kural genişletildi:
@@ -121,7 +125,7 @@ Maskotun tepkileri:
 **İstek:** Kullanıcılar birbirine arkadaşlık isteği gönderebilsin, kabul/ret edebilsin; arkadaş listesinde arkadaşların son okuma hareketi ve istatistikleri görünsün. (Sohbet sonraki adım olarak bırakıldı.)
 
 **Yapılan:**
-- **Veri:** `data/ayrac-db.json` sürüm 3'e geçti (`friendships`, `activity`). Eski dosyalar açılışta otomatik taşınır; üyeler ve yorumlar korunur.
+- **Veri:** _(Güncelleme, Aralık 2026: arkadaşlıklar artık backend'de, `/api/v1/friends`; eski kayıtlar `import_web_data` ile taşındı. Bkz. Bölüm 8.)_ `data/ayrac-db.json` sürüm 3'e geçti (`friendships`, `activity`). Eski dosyalar açılışta otomatik taşınır; üyeler ve yorumlar korunur.
 - **Her çift için tek kayıt:** Kayıt `userLowId < userHighId` biçiminde sıralı tutulur; A→B ve B→A iki ayrı kayıt olarak açılamaz. Karşılıklı istek otomatik kabul edilir.
 - **Yetki sunucuda:** İsteği yalnızca alan taraf kabul/ret edebilir, yalnızca gönderen geri çekebilir. Başkasının isteği için "bulunamadı" denir. Kimlik tarayıcıdan değil oturumdan alınır; tarayıcıya e-posta ve iç kimlik gitmez.
 - **Sınırlar:** Saatte 20 istek, en fazla 30 bekleyen istek, en fazla 200 arkadaş; arama ve işlemler hız sınırlı. Üye silinince arkadaşlık ve hareket kayıtları da silinir.
@@ -142,3 +146,22 @@ Takım üyesinin seçtiği, sırasıyla yapılacak işler:
 6. Günün sorusu ve günlük seri
 7. Gerçek zamanlı düello: iki gerçek oyuncu
 8. Arkadaşlar arasında birebir sohbet (mesajlaşma)
+
+## 8. Backend'e geçiş
+
+**İstek:** Web kendi JSON deposunu bırakıp takımın FastAPI backend'ine bağlansın; veri tek yerde dursun.
+
+**Neden:**
+- `data/ayrac-db.json` tek bir dosyaydı: aynı anda iki sunucu çalıştırılamıyordu ve veriler gerçek bir veritabanında, yabancı anahtar kısıtlarıyla korunmuyordu.
+- Kurallar (üyelik, quiz, arkadaşlık, XP) web'de ve backend'de iki kez yazılıyordu. Web'in XP formülü (`puan / 4`) ve rozetleri takımın oyunlaştırma motoruyla uyuşmuyordu.
+- Yönetici tek bir hesaptı (`.env.local`'da şifre özeti); kişilere bağlanamıyor, başka tablolarla ilişkilendirilemiyordu.
+
+**Yapılanlar:**
+- **JSON deposu kaldırıldı** (`lib/server/db.ts`). Web hiçbir şeyi kendisi saklamıyor; bütün okuma ve yazmalar `lib/server/api.ts` üzerinden backend'e gidiyor. Backend adresi `BACKEND_URL` ortam değişkeninden geliyor (bkz. `.env.example`). Oturum anahtarı httpOnly çerezde duruyor ve backend'e `Authorization: Bearer` olarak iletiliyor; tarayıcıdaki JavaScript'e hiç verilmiyor.
+- **Web'deki şifre özetleme kaldırıldı** (`lib/server/password.ts`). Şifreler backend'de aynı biçimle (`scrypt:N:r:p:tuz:özet`) özetleniyor (`app/core/auth/passwords.py`). Biçim aynı olduğu için eski üyelerin şifreleri taşımadan sonra da çalışıyor. `lib/password-strength.ts` yalnızca formdaki canlı güç göstergesi için kaldı; asıl kararı backend veriyor.
+- **`admin:kur` kaldırıldı** (`scripts/admin-kur.mjs`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`). Yöneticiler artık backend'de `role = admin` olan üyeler; rol `python -m app.scripts.users set-role <kullanıcı_adı> admin` komutuyla veriliyor. Panel yine ayrı bir yönetici oturumuyla açılıyor (`POST /api/v1/admin/login`).
+- **Başlangıç verisi tek yerde:** Web'deki örnek kitaplar, sorular, cevaplar ve yorumlar silindi. Tek kaynak `app/db/seed/*.json`; `seed_books` ve `seed_content` betikleri yüklüyor.
+- **Quiz, yorum ve arkadaşlık** backend uçlarına bağlandı (`/api/v1/quiz`, `/api/v1/comments`, `/api/v1/friends`). Tur ve süre hâlâ sunucuda, ama artık backend'de; XP oyunlaştırma motorundan geliyor, kitap başına bir kez veriliyor ve seri yalnızca okumayla ilerliyor. Ayrıntılar `docs/15_quiz_comments_gamification_api.md`.
+- **Yönetim paneli** backend'in yönetici uçlarını kullanıyor; panele Google Books'tan kitap aktarma sayfası eklendi. Web'in kendi güvenlik kayıtları tablosu kaldırıldı.
+- **Eski verinin taşınması:** Eski JSON dosyasındaki üyeler, kitaplar, sorular, yorumlar ve arkadaşlıklar bir kez `python -m app.scripts.import_web_data web/data/ayrac-db.json --dry-run` (önce deneme) ve ardından `--dry-run` olmadan aktarılıyor. XP, seri ve rozetler taşınmıyor; oyun verisi sıfırdan başlıyor.
+- **Testler:** Uçtan uca testler artık ayrı bir test backend'ine karşı çalışıyor (`npm run test:e2e`, bkz. `web/README.md`).

@@ -74,7 +74,7 @@ export function BookForm({ book }: { book?: Book }) {
   return (
     <form action={formAction} className="grid gap-6 xl:grid-cols-[1fr_260px]" noValidate>
       <input type="hidden" name="mod" value={editing ? "duzenle" : "yeni"} />
-      {editing && <input type="hidden" name="originalSlug" value={book!.slug} />}
+      {editing && <input type="hidden" name="id" value={book!.id} />}
 
       <div className="space-y-6">
         {state.error && (

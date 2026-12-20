@@ -163,3 +163,20 @@ Aynı senaryolar bellek içi depoda ve SQL deposunda (SQLite) çalışır.
 | FastAPI sarmalayıcısı | `test_api_router.py` ve `test_gamification_wiring.py` ile CI'da doğrulanır |
 
 **Not:** `db/migrations/005_gamification.sql` dosyası backend tarafındaki `0004_gamification` Alembic göçü ile şema eşleşme testine bağlıdır; bu dosyada yapılacak her değişiklik ilgili Alembic göçüyle birlikte güncellenmelidir.
+
+---
+
+## 8. Güncel durum: quiz XP'si, seri ve sıralama
+
+Entegrasyon tamamlandı: servis `app/api/gamification.py` içinde uygulamanın veritabanına bağlanır (`build_service`, `build_read_service`) ve `app/main.py`'de kurulur. Web (`web/`) oyun verisini kendisi tutmaz ve hesaplamaz; XP, seri, rozet ve sıralama yalnızca backend'den gelir.
+
+* **Quiz XP'si:** Quiz turu backend'de yürütülür (`/api/v1/quiz`, `docs/15`). Tur bitince `app/api/content.py` `GamificationService.record_quiz` çağırır; `quiz_id` olarak kitabın kimliği verilir. XP = doğru sayısı × `quiz_xp_per_correct` (5) ve **kitap başına bir kez** verilir (takım kararı K2); aynı kitabın sonraki turlarında `xp_gained = 0`, `xp_already_awarded = true` döner. Web'in eski `puan / 4` formülü kullanılmaz.
+* **Seri:** Yalnızca okumayla (`POST /api/v1/reading-logs`) ilerler. Quiz seriyi etkilemez.
+* **Okuma uçları:** `GET /api/v1/gamification/me` (üye oturumu; XP, seviye, seri, freeze, haftalık XP, rozetler) ve `GET /api/v1/leaderboard?period=weekly|all&page=&size=` (herkese açık).
+* **Sıralama (takım kararı K4, `app/services/gamification/read_service.py`):**
+  * `weekly`: haftalık XP ↓ → güncel seri ↓ → toplam XP ↓ → `user_id` ↑
+  * `all`: toplam XP ↓ → güncel seri ↓ → `user_id` ↑
+
+  "Güncel seri" profildeki değerle aynıdır (freeze kurallarıyla bugüne işlenmiş seri). Hafta, herkes için `Europe/Istanbul` saatinde pazartesi başlar.
+
+Uçların sözleşmesi ve örnek yanıtlar: `docs/15_quiz_comments_gamification_api.md`.

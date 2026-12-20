@@ -1,111 +1,61 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  ADMIN_COOKIE,
-  ADMIN_LOGIN_PATH,
-  SESSION_IDLE_MS,
-  SESSION_MAX_AGE_S,
-} from "@/lib/auth-constants";
-import { type AdminSession, type AuditType, mutate, newId, read } from "./db";
-import { safeEqual, sha256, verifyPassword } from "./password";
-import { clientIp, userAgent } from "./request";
+import { cache } from "react";
+import { ADMIN_LOGIN_PATH } from "@/lib/auth-constants";
+import { api, clearSession, hasSessionCookie, storeSession, type ApiError, type BackendSession } from "./api";
+import type { BackendUser } from "./users";
 
 /**
- * Yönetici kimlik doğrulaması.
+ * Yönetici kimlik doğrulaması: backend'in `/api/v1/admin` uçları.
  *
- * - Kullanıcı adı ve şifre özeti ortam değişkenlerinde (.env.local) durur,
- *   koda veya veri dosyasına yazılmaz.
- * - Oturum, tarayıcıya verilen 256 bitlik rastgele bir anahtardır. Sunucuda
- *   sadece anahtarın SHA-256 özeti saklanır; veri dosyası sızsa bile
- *   oturumlar ele geçirilemez.
- * - Çerez: HttpOnly (JavaScript okuyamaz), SameSite=Strict (başka sitelerden
- *   gelen isteklerle gönderilmez), canlıda Secure + __Host- öneki.
- * - Her yönetim sayfası ve her yönetim eylemi `requireAdmin()` çağırır.
- *   Middleware'deki kontrol sadece yönlendirme kolaylığıdır, güvenlik
- *   kararı her zaman burada verilir.
+ * - Yönetici, `users.role = admin` olan bir üyedir. Rol, sunucuda
+ *   `python -m app.scripts.users set-role <kullanıcı> admin` ile verilir.
+ *   Ayrı bir yönetici şifresi (ortam değişkeni) artık yoktur.
+ * - Yönetici oturumu üye oturumundan ayrıdır: 8 saat, 45 dakika hareketsizlikte
+ *   kapanır (backend uygular). Anahtar httpOnly, SameSite=Strict çerezde durur.
+ * - Her yönetim sayfası ve her yönetim eylemi `requireAdmin()` çağırır;
+ *   middleware'deki çerez kontrolü sadece yönlendirme kolaylığıdır.
  */
 
-const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-const MAX_SESSIONS = 20;
-const MAX_AUDIT = 400;
+export type AdminSession = {
+  username: string;
+  displayName: string;
+};
+
+export type AdminSessionInfo = {
+  id: string;
+  current: boolean;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  userAgent: string;
+  ip: string;
+};
 
 export function adminConfigured() {
-  return Boolean(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD_HASH);
+  return true;
 }
 
-/** Kullanıcı adı yanlış olsa bile şifre özeti hesaplanır: süre farkı bilgi sızdırmasın. */
-export async function verifyCredentials(username: string, password: string) {
-  const expectedUser = process.env.ADMIN_USERNAME ?? "";
-  const userOk = expectedUser.length > 0 && safeEqual(username, expectedUser);
-  const passOk = await verifyPassword(password, process.env.ADMIN_PASSWORD_HASH);
-  return userOk && passOk;
-}
-
-export async function audit(type: AuditType, detail: string) {
-  const ip = await clientIp();
-  await mutate((d) => {
-    d.audit.unshift({ id: newId("k"), at: Date.now(), type, ip, detail: detail.slice(0, 200) });
-    if (d.audit.length > MAX_AUDIT) d.audit.length = MAX_AUDIT;
+/** Yönetici girişi. Başarılıysa anahtar çereze yazılır. */
+export async function createSession(
+  identifier: string,
+  password: string,
+): Promise<{ ok: true } | ({ ok: false } & ApiError)> {
+  const res = await api<{ user: BackendUser; session: BackendSession }>("/api/v1/admin/login", {
+    method: "POST",
+    auth: "none",
+    body: { identifier, password },
   });
+  if (!res.ok) return res;
+  await storeSession(res.data.session);
+  return { ok: true };
 }
 
-function alive(s: AdminSession, now: number) {
-  return s.expiresAt > now && now - s.lastSeenAt < SESSION_IDLE_MS;
-}
-
-export async function createSession(username: string) {
-  const token = randomBytes(32).toString("base64url");
-  const now = Date.now();
-  const session: AdminSession = {
-    idHash: sha256(token),
-    username,
-    createdAt: now,
-    lastSeenAt: now,
-    expiresAt: now + SESSION_MAX_AGE_S * 1000,
-    userAgent: await userAgent(),
-    ip: await clientIp(),
-  };
-  await mutate((d) => {
-    d.sessions = d.sessions.filter((s) => alive(s, now));
-    d.sessions.push(session);
-    if (d.sessions.length > MAX_SESSIONS) d.sessions.splice(0, d.sessions.length - MAX_SESSIONS);
-  });
-  (await cookies()).set(ADMIN_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: SESSION_MAX_AGE_S,
-    priority: "high",
-  });
-}
-
-async function currentTokenHash() {
-  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
-  return token && TOKEN_RE.test(token) ? sha256(token) : null;
-}
-
-export async function getAdminSession(): Promise<AdminSession | null> {
-  if (!adminConfigured()) return null;
-  const idHash = await currentTokenHash();
-  if (!idHash) return null;
-
-  const now = Date.now();
-  const session = await read((d) => d.sessions.find((s) => s.idHash === idHash));
-  // Kullanıcı adı .env'de değiştirildiyse eski oturumlar geçersiz olur.
-  if (!session || !alive(session, now) || session.username !== process.env.ADMIN_USERNAME) return null;
-
-  // Hareketsizlik süresini yenile (her istekte dosyaya yazmamak için 2 dakikada bir).
-  if (now - session.lastSeenAt > 2 * 60 * 1000) {
-    await mutate((d) => {
-      const s = d.sessions.find((x) => x.idHash === idHash);
-      if (s) s.lastSeenAt = now;
-    });
-  }
-  return { ...session };
-}
+export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
+  if (!(await hasSessionCookie("admin"))) return null;
+  const res = await api<BackendUser>("/api/v1/admin/me", { auth: "admin" });
+  return res.ok ? { username: res.data.username, displayName: res.data.display_name } : null;
+});
 
 /** Oturum yoksa giriş sayfasına yönlendirir. Her yönetim sayfası ve eylemi bunu çağırır. */
 export async function requireAdmin(): Promise<AdminSession> {
@@ -115,28 +65,37 @@ export async function requireAdmin(): Promise<AdminSession> {
 }
 
 export async function destroyCurrentSession() {
-  const idHash = await currentTokenHash();
-  if (idHash) {
-    await mutate((d) => {
-      d.sessions = d.sessions.filter((s) => s.idHash !== idHash);
-    });
-  }
-  (await cookies()).delete(ADMIN_COOKIE);
+  await api("/api/v1/admin/logout", { method: "POST", auth: "admin" });
+  await clearSession("admin");
 }
 
-export async function destroyOtherSessions(keepIdHash: string) {
-  return mutate((d) => {
-    const before = d.sessions.length;
-    d.sessions = d.sessions.filter((s) => s.idHash === keepIdHash);
-    return before - d.sessions.length;
-  });
+export async function destroyOtherSessions(): Promise<number> {
+  const res = await api<{ revoked: number }>("/api/v1/admin/sessions", { method: "DELETE", auth: "admin" });
+  return res.ok ? res.data.revoked : 0;
 }
 
-export async function listSessions() {
-  const now = Date.now();
-  return read((d) => d.sessions.filter((s) => alive(s, now)).sort((a, b) => b.lastSeenAt - a.lastSeenAt));
-}
+type BackendSessionInfo = {
+  id: string;
+  current: boolean;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  user_agent: string | null;
+  ip: string | null;
+};
 
-export async function listAudit(limit = 50) {
-  return read((d) => d.audit.slice(0, limit));
+export async function listSessions(): Promise<AdminSessionInfo[]> {
+  const res = await api<{ sessions: BackendSessionInfo[] }>("/api/v1/admin/sessions", { auth: "admin" });
+  if (!res.ok) return [];
+  return res.data.sessions
+    .map((s) => ({
+      id: s.id,
+      current: s.current,
+      createdAt: Date.parse(s.created_at),
+      lastSeenAt: Date.parse(s.last_seen_at),
+      expiresAt: Date.parse(s.expires_at),
+      userAgent: s.user_agent ?? "",
+      ip: s.ip ?? "",
+    }))
+    .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
 }

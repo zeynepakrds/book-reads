@@ -35,7 +35,7 @@ export async function sendFriendRequest(username: string): Promise<FriendResult>
   if (consume(`arkadas-istek:${user.id}`, 20, 60 * 60_000).limited) {
     return { ok: false, error: "Bu saat içinde çok fazla istek gönderdin. Biraz sonra tekrar dene." };
   }
-  return done(await sendRequest(user.id, name));
+  return done(await sendRequest(name));
 }
 
 export async function respondFriendRequest(friendshipId: string, accept: boolean): Promise<FriendResult> {
@@ -43,7 +43,7 @@ export async function respondFriendRequest(friendshipId: string, accept: boolean
   if (!user) return LOGIN_NEEDED;
   if (typeof friendshipId !== "string" || !FRIENDSHIP_ID_RE.test(friendshipId) || typeof accept !== "boolean") return BAD_REQUEST;
   if (consume(`arkadas-islem:${user.id}`, 60, 10 * 60_000).limited) return TOO_FAST;
-  return done(await respondRequest(user.id, friendshipId, accept));
+  return done(await respondRequest(friendshipId, accept));
 }
 
 export async function cancelFriendRequest(friendshipId: string): Promise<FriendResult> {
@@ -51,7 +51,7 @@ export async function cancelFriendRequest(friendshipId: string): Promise<FriendR
   if (!user) return LOGIN_NEEDED;
   if (typeof friendshipId !== "string" || !FRIENDSHIP_ID_RE.test(friendshipId)) return BAD_REQUEST;
   if (consume(`arkadas-islem:${user.id}`, 60, 10 * 60_000).limited) return TOO_FAST;
-  return done(await cancelRequest(user.id, friendshipId));
+  return done(await cancelRequest(friendshipId));
 }
 
 export async function removeFriendship(friendshipId: string): Promise<FriendResult> {
@@ -59,7 +59,7 @@ export async function removeFriendship(friendshipId: string): Promise<FriendResu
   if (!user) return LOGIN_NEEDED;
   if (typeof friendshipId !== "string" || !FRIENDSHIP_ID_RE.test(friendshipId)) return BAD_REQUEST;
   if (consume(`arkadas-islem:${user.id}`, 60, 10 * 60_000).limited) return TOO_FAST;
-  return done(await removeFriend(user.id, friendshipId));
+  return done(await removeFriend(friendshipId));
 }
 
 /** Kullanıcı adı arama. Sadece görünen ad, renk ve simge döner (e-posta asla). */
@@ -69,5 +69,5 @@ export async function searchReaders(query: string): Promise<{ ok: true; hits: Us
   if (typeof query !== "string") return { ok: false, error: BAD_REQUEST.error };
   const q = cleanText(query.slice(0, 40)).toLowerCase().replace(/^@/, "");
   if (consume(`arkadas-ara:${user.id}`, 60, 10 * 60_000).limited) return { ok: false, error: TOO_FAST.error };
-  return { ok: true, hits: await searchUsers(user.id, q) };
+  return { ok: true, hits: await searchUsers(q) };
 }

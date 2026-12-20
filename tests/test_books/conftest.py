@@ -37,7 +37,13 @@ GAMIFICATION_TABLES = (
     "user_daily_progress",
     "user_gamification",
 )
-DATA_TABLES = (*GAMIFICATION_TABLES, "user_sessions", "users", "books")
+#: Quiz ve yorum tabloları (göç 0006): kitaplara ve üyelere bağlı, onlardan önce silinir.
+CONTENT_TABLES = ("quiz_attempts", "comments", "quiz_questions")
+#: Arkadaşlık ve raf tabloları da üyelere/kitaplara bağlıdır. Listede olmazlarsa test
+#: klasörleri tek PostgreSQL veritabanında birlikte çalıştırılınca (``pytest tests``)
+#: ``users`` tablosu silinemez.
+SOCIAL_TABLES = ("friendships", "user_books")
+DATA_TABLES = (*GAMIFICATION_TABLES, *CONTENT_TABLES, *SOCIAL_TABLES, "user_sessions", "users", "books")
 
 
 def alembic_config(url: str) -> Config:

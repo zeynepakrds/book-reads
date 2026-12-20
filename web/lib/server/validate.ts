@@ -76,3 +76,16 @@ export class Form {
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const ID_RE = /^[a-z0-9-]{1,80}$/;
+
+/** Backend kimlikleri (UUID, küçük harf). */
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Backend'in alan hatalarını (`fields`) formdaki alan adlarına çevirir. */
+export function mapFields(fields: Record<string, string>, names: Record<string, string>): FieldErrors {
+  const out: FieldErrors = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const name = names[k] ?? k;
+    if (!(name in out)) out[name] = v;
+  }
+  return out;
+}

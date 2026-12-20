@@ -3,7 +3,7 @@
 **Sorumlu:** Kitap API'si ve Veri Entegrasyonu (Beyza Taşpınar)
 **Muhatap:** Web ekibi, Gamification ekibi
 **Uyguladığı belgeler:** `docs/06_books_api_contract.md` (sözleşme), `docs/07_books_srd.md` (gereksinimler)
-**Durum:** İlk sürüm (v0.1.0). Web uygulaması henüz bu API'ye bağlı değil.
+**Durum:** v0.1.0. Web uygulaması (`web/`) bütün verisini bu API'den okur ve yazar; kendi veri deposu yoktur.
 
 ---
 
@@ -15,7 +15,7 @@
 | Veritabanı | `app/db/`, `migrations/` | `books` tablosu (SQLAlchemy 2 + Alembic). Üretim: PostgreSQL. |
 | İş mantığı | `app/services/books.py` | Listeleme, arama, ekleme, içe aktarma, güncelleme. |
 | HTTP | `app/api/`, `app/main.py` | FastAPI uçları, hata gövdeleri, yönetici doğrulaması. |
-| Taşıma | `app/scripts/seed_books.py`, `app/db/seed/books.json` | Web'deki 8 kitabı slug'ları korunarak aktarır. |
+| Başlangıç verisi | `app/scripts/seed_books.py`, `app/db/seed/books.json` | 8 başlangıç kitabını slug'ları korunarak yükler. Sorular ve örnek yorumlar için `app/scripts/seed_content.py` (`docs/15`). |
 | Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
 | Üyelik | `app/core/auth/`, `app/services/auth.py`, `app/api/auth.py`, `app/scripts/users.py` | `users` ve `user_sessions` tabloları, kayıt/giriş/oturum uçları, yönetici rolü, web'den üye aktarma. Ayrıntılar: `docs/10`. |
 | Okuma kaydı bağlantısı | `app/api/gamification.py`, `migrations/versions/0004_gamification.py` | Oyunlaştırma ekibinin `POST /api/v1/reading-logs` ucunu uygulamaya bağlar: oyunlaştırma tabloları (Alembic), üye oturumundan kimlik, uygulamanın veritabanı bağlantısı, üye başına hız sınırı. Kurallar ve uç: `docs/04`, `docs/12`. |
@@ -57,7 +57,7 @@ TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest tests/test_books  # 
 |---|---|---|
 | `DATABASE_URL` | Üretimde evet | SQLAlchemy adresi |
 | `GOOGLE_BOOKS_API_KEY` | Önerilir | Yoksa anahtarsız ortak kota kullanılır (sık sık 429 verir) |
-| `BOOKS_ADMIN_TOKEN` | Yönetici uçları için | Boşsa yönetici uçları kapalıdır (403) |
+| `BOOKS_ADMIN_TOKEN` | Hayır | Sunucular arası işler (betikler, CI) için servis anahtarı. Boşsa servis anahtarıyla giriş kapalıdır; yönetici oturumu (`users.role = 'admin'`) yine çalışır |
 | `CORS_ORIGINS` | Hayır | Tarayıcı doğrudan çağıracaksa, ör. `http://localhost:3000` |
 | `GOOGLE_SEARCH_PER_MINUTE` | Hayır | İstemci IP'si başına dakikalık Google arama sınırı (varsayılan 10, `0` kapatır) |
 | `GOOGLE_SEARCH_GLOBAL_PER_MINUTE` | Hayır | Tüm istemciler için toplam dakikalık sınır (varsayılan 60, `0` kapatır) |
@@ -111,49 +111,22 @@ Hata gövdesi her uçta aynıdır:
 
 ### 4.1. `Book` tipine eşleme
 
-API snake_case döner. Web'deki `Book` tipine dönüşüm örneği (öneri; web kodunda henüz bir değişiklik yapılmadı):
+API snake_case döner. Web bu dönüşümü kendisi yapar:
 
-```ts
-// Öneri: web/lib/api/books.ts
-type ApiBook = {
-  id: string; slug: string; title: string; authors: string[];
-  published_year: number | null; category: CategorySlug | null;
-  page_count: number | null; read_minutes: number | null; difficulty: 1 | 2 | 3 | null;
-  cover_url: string | null; cover_color: string | null; cover_ink: string | null;
-  cover_pattern: CoverPattern | null; tagline: string | null;
-  summary: string[]; ideas: { title: string; text: string }[];
-};
+* `web/lib/server/api.ts`: backend istemcisi (yalnızca sunucuda çalışır). Adres `BACKEND_URL`'den gelir; oturum anahtarı httpOnly çerezden `Authorization: Bearer` olarak, ziyaretçinin IP'si `X-Forwarded-For` ile iletilir. Hata gövdesi (`error.code`, `error.details`) burada okunur.
+* `web/lib/server/content.ts`: `BackendBook` tipi ve `toBook()` dönüşümü; `getBooks()` listeyi `GET /api/v1/books` ile 100'lük sayfalarla, `getBook(slug)` tek kitabı `GET /api/v1/books/by-slug/{slug}` ile okur. Sorular, yorumlar ve arama da bu dosyadadır.
+* `web/lib/server/admin.ts`: yönetim panelinin kitap ekleme (`POST /api/v1/books`), düzenleme (`PATCH /api/v1/books/{id}`) ve Google'dan aktarma (`POST /api/v1/books/import`) çağrıları; hepsi yönetici oturumu çereziyle yapılır.
 
-export function toBook(b: ApiBook): Book & { id: string; coverUrl: string | null } {
-  return {
-    id: b.id,
-    slug: b.slug,
-    title: b.title,
-    author: b.authors.join(", "),
-    year: b.published_year ?? 0,
-    category: b.category ?? "dunya-klasikleri",
-    pages: b.page_count ?? 0,
-    readMinutes: b.read_minutes ?? 3,
-    difficulty: b.difficulty ?? 2,
-    color: b.cover_color ?? "#4a3fe0",
-    ink: b.cover_ink ?? "#ffffff",
-    pattern: b.cover_pattern ?? "grid",
-    tagline: b.tagline ?? "",
-    summary: b.summary,
-    ideas: b.ideas,
-    coverUrl: b.cover_url,
-  };
-}
-```
+Google'dan içe aktarılan kitaplarda kategori, özet, ana fikirler ve kapak tasarımı **boş** gelir. `toBook()` boş alanlara varsayılan değer verir (kategori `dunya-klasikleri`, kapak rengi `#5b4cf0`, yazı rengi `#ffffff`, desen `grid`, okuma süresi 5 dk, zorluk 2); yönetici bunları panelden (`PATCH`) doldurabilir.
 
-Google'dan içe aktarılan kitaplarda kategori, özet, ana fikirler ve kapak tasarımı **boş** gelir. Yönetici bunları `PATCH` ile doldurana kadar web varsayılan değerleri kullanmalı ya da bu kitapları listelememeli. Bu konuda birlikte karar vermemiz gerekiyor (bkz. 6.2).
+### 4.2. Geçiş durumu
 
-### 4.2. Önerilen geçiş sırası
+Önerilen geçiş tamamlandı:
 
-1. Kitap listesi ve detay sayfası API'den okunur (`GET /books`, `GET /books/by-slug/{slug}`). Slug'lar değişmediği için adresler aynı kalır.
-2. Yönetim panelindeki kitap ekleme/düzenleme API'ye yönlenir (`POST`, `PATCH`). Next.js sunucu tarafı yönetici anahtarını ortam değişkeninden alır; anahtar tarayıcıya gönderilmez.
-3. Panele "Google'dan ekle" eklenir (`GET /books/search?source=google`, `POST /books/import`).
-4. Sorular, yorumlar ve quiz kayıtları `bookSlug` yerine `book_id` kullanmaya başlar (slug kalıcı olduğundan geçiş süresince ikisi birlikte çalışır).
+1. Kitap listesi ve detay sayfası API'den okunur (`GET /books`, `GET /books/by-slug/{slug}`). Slug'lar değişmediği için adresler aynı kaldı.
+2. Yönetim panelindeki kitap ekleme/düzenleme API'ye gider (`POST`, `PATCH`). Next.js sunucusu `BOOKS_ADMIN_TOKEN` kullanmaz; yöneticinin kendi oturumunu (`POST /api/v1/admin/login`, `docs/10`) httpOnly çerezde tutar ve onu iletir. Kitap silme `DELETE /api/v1/admin/books/{id}` ile yapılır (`docs/15`).
+3. Panelde "Google'dan ekle" var (`GET /books/search?source=google`, `POST /books/import`).
+4. Sorular, yorumlar ve quiz turları veritabanında `book_id` ile bağlıdır (`0006_quiz_and_comments`); API'de kitaba slug (`book_slug`) ile başvurulur (`docs/15`).
 
 ### 4.3. Google eşleştirmesi
 
@@ -169,9 +142,11 @@ python -m app.scripts.match_google --apply --approve sefiller=GOOGLE_ID   # beli
 * Yazılan alanlar yalnızca **boş** olanlardır: `google_books_id`, `isbn_13`, `isbn_10`, `cover_url`, (boşsa) `page_count`. Başlık, özet, ana fikirler, kategori ve kapak tasarımı değişmez; `source` `manual` kalır.
 * Kota dolarsa betik durur ve 2 koduyla çıkar; tekrar çalıştırıldığında zaten bağlı kitapları atlar.
 
-### 4.4. Web verisiyle senkron
+### 4.4. Başlangıç verisi ve web ile uyum
 
-`app/db/seed/books.json`, `web/lib/data/books.ts` dosyasından üretildi. Web dosyası değişirse `tests/test_books/test_seed_and_migrations.py` farkı yakalar ve CI kırmızıya döner. Kategori ve desen listeleri de `web/lib/types.ts` ile karşılaştırılır.
+Başlangıç verisinin tek kaynağı `app/db/seed/*.json` dosyalarıdır: `books.json` (`python -m app.scripts.seed_books`), `quiz_questions.json` ve `comments.json` (`python -m app.scripts.seed_content`). Web'de başlangıç verisi yoktur; değişiklik yalnızca bu JSON dosyalarında yapılır. (İlk sürümleri web'in eski örnek veri dosyalarından üretilmişti; web veriyi backend'den okumaya başlayınca o dosyalar ve onlarla karşılaştırma testi kaldırıldı.)
+
+Kategori ve kapak deseni listeleri hâlâ iki tarafta tanımlıdır: `tests/test_books/test_seed_and_migrations.py::test_categories_and_patterns_match_web` bunları `web/lib/types.ts` ile karşılaştırır; biri değişirse CI kırmızıya döner.
 
 ---
 
@@ -196,13 +171,14 @@ python -m app.scripts.match_google --apply --approve sefiller=GOOGLE_ID   # beli
 | Ek sütunlar | — | `title_sort`, `search_text` (API'de görünmez) | Türk alfabesine göre sıralama ve İ/ı duyarsız arama, veritabanından bağımsız |
 | `ideas` sınırı | Uygulama katmanında | Ayrıca PostgreSQL'de `jsonb_array_length(ideas) <= 4` | Çift koruma |
 | Yönetici yetkisi | Açık konu | Yönetici oturumu (`users.role = 'admin'`) ya da servis anahtarı (`BOOKS_ADMIN_TOKEN`) | `docs/09` D2, `docs/10` |
+| Kitap silme | Uç yok | `DELETE /api/v1/admin/books/{id}`; okuma ya da raf kaydı olan kitap silinmez (`409 book_in_use`), soruları, yorumları ve quiz turları birlikte silinir | Web panelinde silme vardı; XP geçmişi korunur (`docs/15`) |
 | `source` ↔ `google_books_id` | İki yönlü eşitlik | Tek yönlü (göç `0002`) | Elle eklenen kitaplar Google'a bağlanabilsin diye (Bölüm 7); `source` kökeni gösterir |
 
 ### 6.2. Hâlâ açık
 
 1. **Yönetici yetkisi:** Uygulandı (`docs/10`): yönetici oturumu + servis anahtarı. D1/D2'ye ekip itirazı bekleniyor.
-2. **Kitap silme:** Silme ucu bilinçli olarak yok. "Yayından kaldırma" (`is_published`) kararı bekleniyor.
-3. **Eksik içerikli kitaplar:** Google'dan gelen, kategorisi ya da özeti olmayan kitaplar web'de gösterilsin mi?
+2. **Kitap silme:** Uygulandı: `DELETE /api/v1/admin/books/{id}`, okuma/raf kaydı olan kitapta `409 book_in_use` (6.1). "Yayından kaldırma" (`is_published`) hâlâ yok.
+3. **Eksik içerikli kitaplar:** Web şimdilik bu kitapları varsayılan kapak ve kategoriyle gösteriyor (4.1). Listeden gizlenip gizlenmeyeceği hâlâ açık.
 4. **Arama hız sınırı:** Uygulandı (istemci başına 10, toplam 60 istek/dakika). Değerlerin uygunluğu ekip incelemesine açık.
 5. **Google eşleştirmesi:** Betik hazır (Bölüm 4.3). 8 başlangıç kitabı için gerçek çalıştırma API anahtarı gelince yapılacak; belirsiz eşleşmeler yönetici onayı bekleyecek.
 6. **Google Books kullanım koşulları:** Atıf gereksinimi kontrol edilecek.
