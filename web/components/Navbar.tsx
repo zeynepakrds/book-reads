@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, LogIn, LogOut, Menu, Settings, Swords, Target, Trophy, UserRound, Users, X } from "lucide-react";
+import { BookMarked, BookOpen, LogIn, LogOut, Menu, Settings, Swords, Target, Trophy, UserRound, Users, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MyAvatar, MyName } from "@/components/MyAvatar";
 import { ThemeSegment, ThemeToggle } from "@/components/ThemeToggle";
@@ -150,7 +150,7 @@ export function Navbar() {
                 </div>
               )}
               <ul className="mt-3 grid grid-cols-2 gap-2">
-                {[...links, { href: "/profil", label: "Profilim", Icon: UserRound, tone: "text-cobalt" }, { href: "/ayarlar", label: "Ayarlar", Icon: Settings, tone: "text-plum" }].map(
+                {[...links, { href: "/profil", label: "Profilim", Icon: UserRound, tone: "text-cobalt" }, { href: "/raflarim", label: "Raflarım", Icon: BookMarked, tone: "text-teal" }, { href: "/ayarlar", label: "Ayarlar", Icon: Settings, tone: "text-plum" }].map(
                   ({ href, label, Icon, tone }) => (
                     <li key={href}>
                       <Link
