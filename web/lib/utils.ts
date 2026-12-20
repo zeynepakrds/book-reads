@@ -2,12 +2,23 @@ export function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
-export const XP_PER_LEVEL = 300;
+/**
+ * Seviye formülü backend'deki oyunlaştırma motoruyla AYNIDIR
+ * (`app/core/gamification/level_engine.py`, `config/gamification.yaml` → `level.xp_base`):
+ * Eşik(L) = 100 · (L − 1)². Kesin değerler `GET /api/v1/gamification/me`'den gelir;
+ * bu fonksiyon yalnızca elde sadece toplam XP olan yerler (menü, arkadaş kartı) içindir.
+ */
+export const LEVEL_XP_BASE = 100;
+
+const threshold = (level: number) => LEVEL_XP_BASE * (level - 1) ** 2;
 
 export function levelInfo(xp: number) {
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const into = xp % XP_PER_LEVEL;
-  return { level, into, needed: XP_PER_LEVEL, pct: into / XP_PER_LEVEL };
+  const safe = Math.max(0, Math.floor(xp));
+  const level = Math.floor(Math.sqrt(safe / LEVEL_XP_BASE)) + 1;
+  const base = threshold(level);
+  const needed = threshold(level + 1) - base;
+  const into = safe - base;
+  return { level, into, needed, pct: into / needed };
 }
 
 export function initials(name: string) {
