@@ -25,6 +25,13 @@ Bunun üç sorunu vardı:
 Taşıma sonrası kurallar tek yerde (`app/core/friends`, `app/services/friends.py`),
 veri tek veritabanında ve kısıtlar veritabanı seviyesinde uygulanır.
 
+> **Güncelleme (Aralık 2026):** Taşıma tamamlandı. Web'in arkadaşlık verisi artık
+> backend'den gelir: `web/lib/server/friends.ts` dosya tabanlı depo değil,
+> `/api/v1/friends` uçlarının istemcisidir. Arkadaşların XP/seri bilgisi ve son
+> hareketleri `GET /api/v1/friends/activity` ile gelir (`docs/15`). Eski
+> `data/ayrac-db.json` dosyasındaki kabul edilmiş ve bekleyen istekler
+> `python -m app.scripts.import_web_data` ile taşındı (bkz. `docs/10` Bölüm 5).
+
 ## 2. Veri modeli
 
 Tablo: `friendships`. **Her kullanıcı çifti için tek satır** tutulur.
