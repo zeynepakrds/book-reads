@@ -215,6 +215,111 @@ def test_leaderboard_orders_by_period(client: TestClient, engine: Engine, make) 
     assert weekly["week_start"] == "2026-12-14"
 
 
+# K4: weekly = haftalık XP ↓, güncel seri ↓, toplam XP ↓, user_id ↑
+#     all    = toplam XP ↓, güncel seri ↓, user_id ↑
+WED = datetime(2026, 12, 16, 9, 0, tzinfo=timezone.utc)  # Çarşamba; hafta 2026-12-14'te başlar
+THIS_WEEK = datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc)
+
+
+def live_streak(engine: Engine, member: Member, days: int, **values) -> None:
+    """Dün (2026-12-15) dahil işlenmiş, bugün geçerli bir seri yazar."""
+    set_state(engine, member.user_id, current_streak=days, longest_streak=days,
+              streak_settled_through="2026-12-15", **values)
+
+
+def by_id(*members: Member) -> list[str]:
+    return [m.username for m in sorted(members, key=lambda m: uuid.UUID(m.user_id).int)]
+
+
+def test_weekly_tie_on_xp_is_broken_by_streak(client: TestClient, engine: Engine, make) -> None:
+    ayse, mert = make("ayse"), make("mert")
+    fixed_clock(client, engine, WED)
+    live_streak(engine, ayse, 2, total_xp=500)
+    live_streak(engine, mert, 6, total_xp=100)
+    for m in (ayse, mert):
+        add_quiz(engine, m.user_id, 30, THIS_WEEK)
+    weekly = client.get(BOARD, params={"period": "weekly"}).json()["items"]
+    # Toplam XP'de ayşe önde olsa da seri, toplam XP'den önce gelir.
+    assert [i["username"] for i in weekly] == ["mert", "ayse"]
+    assert [i["current_streak"] for i in weekly] == [6, 2]
+
+
+def test_weekly_tie_on_xp_and_streak_is_broken_by_total_xp(client: TestClient, engine: Engine, make) -> None:
+    ayse, mert = make("ayse"), make("mert")
+    fixed_clock(client, engine, WED)
+    live_streak(engine, ayse, 3, total_xp=200)
+    live_streak(engine, mert, 3, total_xp=800)
+    for m in (ayse, mert):
+        add_quiz(engine, m.user_id, 30, THIS_WEEK)
+    assert _names(client.get(BOARD, params={"period": "weekly"})) == ["mert", "ayse"]
+
+
+def test_full_tie_is_broken_by_user_id_and_is_stable(client: TestClient, engine: Engine, make) -> None:
+    members = [make(name) for name in ("zeynep", "ali", "mert", "deniz")]
+    fixed_clock(client, engine, WED)
+    for m in members:
+        live_streak(engine, m, 2, total_xp=300)
+        add_quiz(engine, m.user_id, 30, THIS_WEEK)
+    expected = by_id(*members)  # kullanıcı adına göre değil, user_id'ye göre
+    for _ in range(3):
+        assert _names(client.get(BOARD, params={"period": "weekly"})) == expected
+        assert _names(client.get(BOARD, params={"period": "all"})) == expected
+
+
+def test_all_tie_on_total_xp_is_broken_by_streak(client: TestClient, engine: Engine, make) -> None:
+    ayse, mert = make("ayse"), make("mert")
+    fixed_clock(client, engine, WED)
+    live_streak(engine, ayse, 1, total_xp=400)
+    live_streak(engine, mert, 4, total_xp=400)
+    add_quiz(engine, ayse.user_id, 90, THIS_WEEK)  # haftalık XP "all" sıralamasını etkilemez
+    assert _names(client.get(BOARD, params={"period": "all"})) == ["mert", "ayse"]
+
+
+def test_stale_streak_counts_as_zero_like_the_profile(client: TestClient, engine: Engine, make) -> None:
+    eski, yeni = make("eski"), make("yeni")
+    fixed_clock(client, engine, WED)
+    # Saklanan seri 9 ama son işlenen gün pazar: pazartesi freeze harcanır, salı kaçırılır → 0.
+    set_state(engine, eski.user_id, total_xp=400, current_streak=9, longest_streak=9,
+              freeze_credits=0, streak_settled_through="2026-12-13")
+    live_streak(engine, yeni, 1, total_xp=400)
+    items = client.get(BOARD, params={"period": "all"}).json()["items"]
+    assert [i["username"] for i in items] == ["yeni", "eski"]  # eskimiş 9, güncel 1'in önüne geçmez
+    board = {i["username"]: i["current_streak"] for i in items}
+    for m in (eski, yeni):
+        assert board[m.username] == client.get(ME, headers=m.auth).json()["streak"]["current"]
+    assert board == {"eski": 0, "yeni": 1}
+
+
+def test_streak_kept_by_a_freeze_matches_the_profile(client: TestClient, engine: Engine, make) -> None:
+    """Seri yalnızca 'bugün/dün okudu mu' ile değil, profildeki gibi freeze kuralıyla hesaplanır."""
+    ayse, mert = make("ayse"), make("mert")
+    fixed_clock(client, engine, datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc))  # salı
+    # Son işlenen gün cumartesi; pazar freeze ile, pazartesi yeni haftanın freeze'iyle kurtarılır.
+    set_state(engine, ayse.user_id, total_xp=400, current_streak=4, longest_streak=4,
+              freeze_credits=1, streak_settled_through="2026-12-12")
+    set_state(engine, mert.user_id, total_xp=400, current_streak=2, longest_streak=2,
+              streak_settled_through="2026-12-14")
+    items = client.get(BOARD, params={"period": "all"}).json()["items"]
+    profile = client.get(ME, headers=ayse.auth).json()["streak"]["current"]
+    # İki gün okumadı ama seri freeze'lerle korundu: "bugün/dün" kuralı burada 0 derdi.
+    assert profile == 4
+    assert {i["username"]: i["current_streak"] for i in items} == {"ayse": 4, "mert": 2}
+    assert [i["username"] for i in items] == ["ayse", "mert"]
+
+
+def test_paging_through_ties_never_repeats_a_member(client: TestClient, engine: Engine, make) -> None:
+    members = [make(f"okur{i}") for i in range(7)]
+    fixed_clock(client, engine, WED)
+    for m in members[:4]:
+        set_state(engine, m.user_id, total_xp=100)  # dört kişi eşit, üçü 0 XP'de eşit
+    full = _names(client.get(BOARD, params={"period": "all", "size": 50}))
+    paged: list[str] = []
+    for page in (1, 2, 3, 4):
+        paged += _names(client.get(BOARD, params={"period": "all", "page": page, "size": 2}))
+    assert len(paged) == len(set(paged)) == 7
+    assert paged == full
+
+
 def test_leaderboard_is_paged(client: TestClient, engine: Engine, make) -> None:
     for i, name in enumerate(["okur1", "okur2", "okur3", "okur4", "okur5"]):
         set_state(engine, make(name).user_id, total_xp=100 * (5 - i))

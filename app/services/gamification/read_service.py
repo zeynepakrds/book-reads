@@ -11,7 +11,16 @@ Saklanan değerler bugüne göre yorumlanır, hiçbir şey yazılmaz:
   ve quiz turlarından kazanılan XP. Sıralamada herkes için varsayılan saat dilimi
   (`DEFAULT_TIMEZONE`) kullanılır; böylece hafta herkes için aynı anda başlar.
 * **Rozetler:** kalıcı tablo yoktur; `badge_evaluator` birikimli metriklerden hesaplar.
+* **Sıralama (takım kararı K4):** deterministiktir.
+    - `weekly`: haftalık XP ↓, güncel seri ↓, toplam XP ↓, user_id ↑
+    - `all`:    toplam XP ↓, güncel seri ↓, user_id ↑
+  "Güncel seri" profildekiyle aynı değerdir: kullanıcının kendi saat dilimindeki bugüne göre
+  `settled_streak` ile işlenir (freeze kuralları dahil). Saklanan `current_streak` okuma
+  bırakılınca hemen sıfırlanmadığından sıralamada doğrudan kullanılmaz; bu kural SQL'de
+  kurulamayacak kadar karmaşık olduğu için sıralama ve sayfalama burada, Python'da yapılır.
+  user_id tekil olduğundan sıra tamdır: aynı veride bir üye iki sayfada birden görünmez.
 """
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -29,7 +38,7 @@ from app.core.gamification.streak_engine import (
 )
 
 from .errors import InvalidRequestError, UserNotFoundError
-from .models import UserGamificationRecord
+from .models import LeaderboardRow, UserGamificationRecord
 from .ports import GamificationReader
 from .service import canonical_uuid
 
@@ -63,6 +72,21 @@ def settled_streak(state: UserGamificationRecord, today: date) -> tuple[StreakSt
     return settled, available_freeze_credits(settled, today)
 
 
+_Ranked = tuple[LeaderboardRow, int]  # (satır, güncel seri)
+
+
+def _user_order(row: LeaderboardRow) -> int:
+    """Son eşitlik bozucu: user_id ↑ (UUID bayt sırası; PostgreSQL'in uuid sıralamasıyla aynı)."""
+    return uuid.UUID(row.user_id).int
+
+
+#: K4 sıralama anahtarları (küçük olan önde).
+_RANK_KEYS: dict[str, Callable[[_Ranked], tuple[int, ...]]] = {
+    "weekly": lambda r: (-r[0].weekly_xp, -r[1], -r[0].total_xp, _user_order(r[0])),
+    "all": lambda r: (-r[0].total_xp, -r[1], _user_order(r[0])),
+}
+
+
 class GamificationReadService:
     """`GET /api/v1/gamification/me` ve `GET /api/v1/leaderboard` için iş mantığı."""
 
@@ -70,8 +94,8 @@ class GamificationReadService:
         self._reader = reader
         self._clock = clock or _utc_now
 
-    def _today(self, tz_name: str, last_effective_date: date | None) -> _Today:
-        day = compute_effective_date(self._clock(), tz_name, last_effective_date)
+    def _today(self, tz_name: str, last_effective_date: date | None, now: datetime | None = None) -> _Today:
+        day = compute_effective_date(now or self._clock(), tz_name, last_effective_date)
         week_start, week_start_utc = _week_of(day, tz_name)
         return _Today(day, week_start, week_start_utc)
 
@@ -138,6 +162,11 @@ class GamificationReadService:
             ],
         }
 
+    def _current_streak(self, row: LeaderboardRow, now: datetime) -> int:
+        """Profildeki "güncel seri"nin aynısı: kullanıcının kendi bugününe göre işlenmiş seri."""
+        day = self._today(row.state.timezone, row.last_effective_date, now).day
+        return settled_streak(row.state, day)[0].current_streak
+
     def leaderboard(
         self, period: str, page: int, size: int, viewer_id: str | None = None,
     ) -> dict[str, Any]:
@@ -147,14 +176,18 @@ class GamificationReadService:
         if page < 1 or not 1 <= size <= MAX_PAGE_SIZE:
             raise InvalidRequestError(f"page >= 1 ve 1 <= size <= {MAX_PAGE_SIZE} olmalıdır.", "page")
         viewer = canonical_uuid(viewer_id, "viewer_id") if viewer_id else None
-        today = self._today(DEFAULT_TIMEZONE, None)
-        rows, total = self._reader.leaderboard(
-            period=period, week_start=today.week_start, week_start_utc=today.week_start_utc,
-            viewer_id=viewer, limit=size, offset=(page - 1) * size,
+        now = self._clock()
+        today = self._today(DEFAULT_TIMEZONE, None, now)
+        rows = self._reader.leaderboard_rows(
+            week_start=today.week_start, week_start_utc=today.week_start_utc, viewer_id=viewer,
         )
+        ranked = sorted(
+            ((row, self._current_streak(row, now)) for row in rows),
+            key=_RANK_KEYS[period],
+        )
+        start = (page - 1) * size
         items = []
-        for index, row in enumerate(rows):
-            streak, _ = settled_streak(row.state, today.day)
+        for index, (row, streak) in enumerate(ranked[start:start + size]):
             items.append({
                 "rank": (page - 1) * size + index + 1,
                 "user_id": row.user_id,
@@ -165,7 +198,7 @@ class GamificationReadService:
                 "total_xp": row.total_xp,
                 "weekly_xp": row.weekly_xp,
                 "level": calculate_level(row.total_xp).level,
-                "current_streak": streak.current_streak,
+                "current_streak": streak,
                 "is_me": row.user_id == viewer,
             })
         return {
@@ -173,6 +206,6 @@ class GamificationReadService:
             "week_start": today.week_start.isoformat(),
             "page": page,
             "size": size,
-            "total": total,
+            "total": len(ranked),
             "items": items,
         }

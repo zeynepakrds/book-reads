@@ -109,6 +109,8 @@ class LeaderboardRow:
     total_xp: int
     weekly_xp: int
     state: UserGamificationRecord
+    #: Son okuma günü (``user_daily_progress``); profil "bugün"ü bununla hesaplar.
+    last_effective_date: date | None = None
 
 
 @dataclass(frozen=True)

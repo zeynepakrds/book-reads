@@ -85,8 +85,9 @@ class GamificationReader(Protocol):
     def weekly_xp(self, user_id: str, week_start: date, week_start_utc: datetime) -> int:
         """Haftanın başından bu yana kazanılan XP (okuma olayları + quiz turları)."""
 
-    def leaderboard(
-        self, *, period: str, week_start: date, week_start_utc: datetime,
-        viewer_id: str | None, limit: int, offset: int,
-    ) -> tuple[list[LeaderboardRow], int]:
-        """Sıralanmış satırlar ve toplam satır sayısı. Görenle arasında engel olanlar listelenmez."""
+    def leaderboard_rows(
+        self, *, week_start: date, week_start_utc: datetime, viewer_id: str | None,
+    ) -> list[LeaderboardRow]:
+        """Sıralamaya girebilecek aktif üyeler, sırasız. Görenle arasında engel olanlar listelenmez.
+
+        Sıralama (K4) ve sayfalama okuma servisinde yapılır."""

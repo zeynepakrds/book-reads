@@ -210,6 +210,10 @@ Tüm XP değerleri tam sayıdır ve **aşağı yuvarlanır**; `float`, `round()`
 * **Atomiklik kapsamı:** Servis kendi bağlantısında işlem açar; backend'in kendi `reading_logs` satırı farklı bir işlemde yazılıyorsa iki yazma tek işlemde değildir. (Gamification tabloları kendi içinde tamamen atomiktir.) Ortak işlem gerekirse Hafta 7'de bağlantı paylaşımı eklenebilir.
 * Quiz uç noktası bu sözleşmenin dışındadır; yalnızca tablo ve "ilk deneme" kuralı tanımlıdır.
 * İstek hızı sınırlaması (rate limiting) Backend ekibiyle belirlenmelidir; günlük 200 XP tavanı tek başına yeterli koruma sayılmamalıdır.
-* Liderlik tablosu sıralama kuralları (eşitlik bozma) belirlenmemiştir.
+* **Liderlik tablosu sıralaması (takım kararı K4)** deterministiktir:
+  * `weekly`: haftalık XP ↓ → güncel seri ↓ → toplam XP ↓ → `user_id` ↑
+  * `all`: toplam XP ↓ → güncel seri ↓ → `user_id` ↑
+
+  Gamification satırı olmayan üyelerin XP'si ve serisi 0 sayılır. "Güncel seri", profilde (`/gamification/me`) gösterilen değerin aynısıdır: saklanan `current_streak`, `streak_settled_through`'dan bugüne kadar okunmayan günler freeze kurallarıyla işlenerek, kullanıcının kendi saat diliminde hesaplanır. Saklanan değer okuma bırakılınca hemen sıfırlanmadığından sıralamada doğrudan kullanılmaz. Bu hesap SQL'de kurulamayacak kadar karmaşık olduğundan sıralama ve sayfalama `app/services/gamification/read_service.py` içinde yapılır; SQL engellenen ve pasif üyeleri eler. `user_id` tekil olduğu için sıra tamdır: aynı veride bir üye iki sayfada birden görünmez.
 * Seviye unvanları `docs/01_xp_and_levels.md` Bölüm 3.2'de tanımlıdır (Level 1–10); API yalnızca sayısal seviyeyi döner, unvan eşlemesi istemcide yapılır. Level 11 ve üstü için unvan tanımsızdır.
 * PostgreSQL üzerinde gerçek bir veritabanıyla çalıştırma bu çalışmada yapılamamıştır; SQL, SQLite'ta test edilmiş ve PostgreSQL lehçe çevirisi sahte bağlantıyla doğrulanmıştır (bkz. `docs/12_backend_integration_guide.md`, Bölüm 7).

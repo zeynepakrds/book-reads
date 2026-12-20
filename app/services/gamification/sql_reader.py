@@ -30,10 +30,8 @@ _NOT_BLOCKED = (
     " AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'blocked' AND ("
     "(f.user_low_id = ? AND f.user_high_id = u.id) OR (f.user_high_id = ? AND f.user_low_id = u.id)))"
 )
-_ORDER = {
-    "weekly": " ORDER BY weekly_xp DESC, total_xp DESC, u.username ASC",
-    "all": " ORDER BY total_xp DESC, u.username ASC",
-}
+#: Profilin "bugün"ü hesaplarken kullandığı son etkin gün (bkz. ``user_snapshot``).
+_LAST_DAY = "SELECT user_id, MAX(effective_date) AS last_day FROM user_daily_progress GROUP BY user_id"
 _STATE_COLUMNS = (
     "g.timezone, g.daily_target_pages, g.current_level, g.xp_to_next_level, g.level_progress_pct, "
     "g.current_streak, g.longest_streak, g.freeze_credits, g.streak_settled_through"
@@ -127,12 +125,15 @@ class SqlGamificationReader:
             return int(row[0] or 0) if row else 0
 
     # ─── sıralama ─────────────────────────────────────────────────
-    def leaderboard(
-        self, *, period: str, week_start: date, week_start_utc: datetime,
-        viewer_id: str | None, limit: int, offset: int,
-    ) -> tuple[list[LeaderboardRow], int]:
-        if period not in PERIODS:
-            raise ValueError(f"period şunlardan biri olmalıdır: {', '.join(PERIODS)}")
+    def leaderboard_rows(
+        self, *, week_start: date, week_start_utc: datetime, viewer_id: str | None,
+    ) -> list[LeaderboardRow]:
+        """Sıralamaya girebilecek tüm aktif üyeler (görenle arasında engel olanlar hariç), sırasız.
+
+        Sıralama ve sayfalama burada değil okuma servisinde yapılır: K4'ün ikinci anahtarı
+        "güncel seri"dir ve bu, profildeki gibi freeze kurallarıyla bugüne göre hesaplanır
+        (``read_service.settled_streak``); saklanan ``current_streak`` eskimiş olabilir.
+        """
         where = " WHERE u.is_active = ?"
         where_params: list[Any] = [True]
         if viewer_id is not None:
@@ -141,21 +142,22 @@ class SqlGamificationReader:
         weekly_params = [week_start.isoformat(), self._ts(week_start_utc)]
         sql = (
             "SELECT u.id, u.username, u.display_name, u.avatar_color, u.avatar_icon, "
-            "COALESCE(g.total_xp, 0) AS total_xp, COALESCE(w.xp, 0) AS weekly_xp, "
+            "COALESCE(g.total_xp, 0) AS total_xp, COALESCE(w.xp, 0) AS weekly_xp, d.last_day, "
             f"{_STATE_COLUMNS} FROM users u "
             "LEFT JOIN user_gamification g ON g.user_id = u.id "
-            f"LEFT JOIN ({_WEEKLY_XP}) w ON w.user_id = u.id"
-            f"{where}{_ORDER[period]} LIMIT ? OFFSET ?"
+            f"LEFT JOIN ({_WEEKLY_XP}) w ON w.user_id = u.id "
+            f"LEFT JOIN ({_LAST_DAY}) d ON d.user_id = u.id"
+            f"{where}"
         )
         with self._cursor() as run:
-            total = self._scalar(run, f"SELECT COUNT(*) FROM users u{where}", where_params)
-            rows = run(sql, [*weekly_params, *where_params, limit, offset]).fetchall()
+            rows = run(sql, [*weekly_params, *where_params]).fetchall()
         result = []
         for row in rows:
             user_id, total_xp = _text(row[0]), int(row[5])
             result.append(LeaderboardRow(
                 user_id=user_id, username=row[1], display_name=row[2], avatar_color=row[3],
                 avatar_icon=row[4], total_xp=total_xp, weekly_xp=int(row[6]),
-                state=_state_from_row(user_id, total_xp, row[7:]),
+                state=_state_from_row(user_id, total_xp, row[8:]),
+                last_effective_date=_date(row[7]),
             ))
-        return result, total
+        return result
