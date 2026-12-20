@@ -101,13 +101,13 @@ Gövde kitap uçlarıyla aynıdır (`docs/06` Bölüm 3.7). Alan hataları `deta
 
 ## 4. Web ekibi için: geçiş
 
-Web bugün üyeleri `data/ayrac-db.json` dosyasında tutuyor. Geçiş önerisi (D5):
+Web, backend'e geçmeden önce üyeleri `data/ayrac-db.json` dosyasında tutuyordu. Geçiş (D5) bu adımlarla yapıldı; web artık kendi deposunu kullanmıyor, üyeler ve oturumlar yalnızca backend'de:
 
 1. **Çerezler web'de kalır.** Next.js sunucu eylemi API'yi çağırır, dönen `session.token`'ı bugünkü çerez adıyla kurar (`ayrac-oturum`, HttpOnly, SameSite=Lax; `persistent` ise `maxAge` = `expires_at`'e kalan süre). Yönetici için `ayrac-yonetim`, SameSite=Strict, `maxAge` yok.
 2. Sonraki isteklerde çerezdeki anahtar `Authorization: Bearer` olarak iletilir; kullanıcının IP'si `X-Forwarded-For` ile gönderilir.
 3. `getCurrentUser()` → `GET /api/v1/auth/me`; `ClientAccount`'taki `displayName/color/icon` → `display_name/avatar_color/avatar_icon`. XP, seri ve rozetler gamification uçlarından gelecek.
-4. Mevcut üyeler bir kez aktarılır (Bölüm 5). Açık oturumlar taşınmaz: herkes bir kez yeniden giriş yapar.
-5. `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` yerine bir üyeye yönetici rolü verilir (Bölüm 5).
+4. Eski JSON dosyasındaki veri bir kez aktarılır (Bölüm 5). Açık oturumlar taşınmaz: herkes bir kez yeniden giriş yapar.
+5. `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` kaldırıldı; yöneticiler `role = admin` olan üyelerdir. Rol komutla verilir (Bölüm 5).
 
 Web'in yerel şifre kuralları (`password-strength.ts`) canlı gösterge için kalabilir; asıl karar sunucuda verilir ve sonuç aynıdır.
 
@@ -119,16 +119,27 @@ Web'in yerel şifre kuralları (`password-strength.ts`) canlı gösterge için k
 # Göçler (users ve user_sessions dahil)
 alembic upgrade head
 
-# Web'deki üyeleri aktar: önce deneme, sonra gerçek. Tekrar çalıştırılabilir.
-python -m app.scripts.users import-web web/data/ayrac-db.json --dry-run
-python -m app.scripts.users import-web web/data/ayrac-db.json
+# Eski web JSON verisini aktar: önce deneme, sonra gerçek. Tekrar çalıştırılabilir.
+python -m app.scripts.import_web_data web/data/ayrac-db.json --dry-run
+python -m app.scripts.import_web_data web/data/ayrac-db.json
 
 # Yönetici rolü ver / al (alınınca yönetici oturumları kapanır)
 python -m app.scripts.users set-role kullanici_adi admin
 python -m app.scripts.users set-role kullanici_adi member
 ```
 
-Aktarma: kullanıcı adı, e-posta, şifre özeti, görünen ad, avatar, kayıt ve son giriş zamanı taşınır; web kimliği `legacy_id`'ye yazılır. Kurala uymayan kayıtlar atlanıp raporlanır. Oyun verisi taşınmaz (gamification ekibinin tablolarına aittir).
+`import_web_data` eski dosyadaki (sürüm 3) **üyeleri, kitapları, soruları, yorumları ve arkadaşlıkları** aktarır:
+
+* **Üyeler:** kullanıcı adı, e-posta, şifre özeti, görünen ad, avatar, kayıt ve son giriş zamanı; web kimliği `legacy_id`'ye yazılır. Şifre özeti biçimi iki tarafta aynı olduğu için şifreler değişmez.
+* **Kitaplar:** katalogda olmayanlar `source = manual` olarak eklenir; var olanlara dokunulmaz.
+* **Sorular ve yorumlar:** web kimliği `seed_key`'e yazılır; aynı anahtar varsa atlanır. Üye yorumları `legacy_id` üzerinden yeni üyeye bağlanır.
+* **Arkadaşlıklar:** kabul edilmiş ve bekleyen istekler (iki üye de aktarıldıysa).
+
+Kurala uymayan kayıtlar atlanıp raporlanır. XP, seri, rozet ve quiz geçmişi taşınmaz (oyun verisi oyunlaştırma motorunda sıfırdan başlar); yönetici oturumları ve denetim kayıtları da taşınmaz.
+
+Eski `python -m app.scripts.users import-web <dosya> [--dry-run]` komutu hâlâ vardır, ama **yalnızca üyeleri** aktarır. `import_web_data` üyeleri aynı fonksiyonla aktardığı için ikisini art arda çalıştırmak çift kayıt üretmez.
+
+Yönetici atamak için üyenin rolü değiştirilir: `python -m app.scripts.users set-role <kullanıcı_adı> admin`. Rol `member` yapılınca üyenin yönetici oturumları kapanır.
 
 ---
 

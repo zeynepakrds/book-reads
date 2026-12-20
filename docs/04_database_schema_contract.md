@@ -55,7 +55,7 @@ Ayrıntılı DDL: `db/migrations/005_gamification.sql` (tekrar çalıştırılab
 | `streak_events` | kullanıcı × gün | freeze harcanan (`freeze`) ve serinin sıfırlandığı (`break`) günler |
 | `gamification_reading_events` | okuma isteği | XP dökümü ve ilk yanıt (`response_snapshot JSONB`); `UNIQUE (user_id, idempotency_key)` |
 | `user_completed_books` | kullanıcı × kitap | kitap bitirme XP'si ömür boyu 1 kez: `UNIQUE (user_id, book_id)` |
-| `user_completed_quizzes` | kullanıcı × quiz | quiz XP'si yalnızca ilk denemede: `UNIQUE (user_id, quiz_id)` (uç nokta bu haftanın dışında) |
+| `user_completed_quizzes` | kullanıcı × kitap | quiz XP'si kitap başına yalnızca ilk bitirilen turda: `UNIQUE (user_id, quiz_id)`; `quiz_id` kitabın kimliğidir (`books.id`, takım kararı K2) |
 
 ### Önemli kurallar
 
@@ -65,6 +65,26 @@ Ayrıntılı DDL: `db/migrations/005_gamification.sql` (tekrar çalıştırılab
 * **Kitap ilerlemesi:** Bir kitaptaki toplam sayfa, `gamification_reading_events` içinden hesaplanır; kitap katalogdaki sayfa sayısına tam ulaşınca bitmiş sayılır.
 * **Kitap bağlantıları:** `gamification_reading_events.book_id` ve `user_completed_books.book_id` alanları `REFERENCES books(id) ON DELETE RESTRICT` kısıtına sahiptir. Katalogda bulunmayan kitaplar için kayıt oluşturulamaz; bu tablolarda referansı bulunan kitaplar silinemez. Şema kurulmadan önce `users(id UUID)` ve `books(id UUID)` tabloları mevcut olmalıdır.
 * **Kitap sayfa sayısı** `books` tablosundan (varsayılan `books.page_count`) okunur; istemciden asla alınmaz. Sütun adları farklıysa `SqlNames` ile bildirilir.
+
+### Quiz XP'si (`GamificationService.record_quiz`)
+
+* Quiz turları backend'de yürütülür (`/api/v1/quiz`, `docs/15`). Web ya da başka bir istemci XP hesaplamaz; tur bitince `record_quiz(user_id, quiz_id = kitabın id'si, doğru_sayısı, soru_sayısı)` çağrılır.
+* XP = doğru cevap sayısı × `quiz_xp_per_correct` (`config/gamification.yaml`, şu an 5). Seri çarpanı ve günlük 200 XP tavanı quiz XP'sine uygulanmaz.
+* XP **kitap başına bir kez** verilir: `user_completed_quizzes` satırı zaten varsa `recorded = False`, XP 0 döner. Tek ve düello modu aynı hakkı paylaşır.
+* XP, okuma kaydıyla aynı `user_gamification` satırına aynı atomik işlemde yazılır (toplam XP, seviye). Haftalık XP'ye `completed_at` anına göre sayılır.
+* Quiz **seriyi etkilemez**; seri yalnızca okumayla (`POST /api/v1/reading-logs`, günde en az 10 sayfa) ilerler.
+
+### Quiz ve yorum tabloları (Alembic `0006_quiz_and_comments`)
+
+Bu tablolar oyunlaştırma ekibinin değil, içerik modülünündür (`app/db/content.py`); XP tutmazlar. Ayrıntılar `docs/15`.
+
+| Tablo | Satır başına | Amaç |
+|---|---|---|
+| `quiz_questions` | soru | `book_id → books(id) ON DELETE CASCADE`, `position`, `text`, 4 şıklı `options` (JSON), `correct_index` (0–3), `explanation`, `seed_key` (tekil) |
+| `quiz_attempts` | sunucuda yürütülen tur | `user_id`, `book_id` (ikisi de `CASCADE`), `mode` (`tek`/`duello`), `question_ids`, `current_index`, `asked_at` (sorunun sunucu saatiyle başladığı an), `score`, `correct_count`, `fast_correct`, `finished_at` |
+| `comments` | yorum | `book_id` (`CASCADE`), `user_id` (üye yorumunda dolu, editör yorumunda `NULL`; `CASCADE`), `author_name/color/icon`, `body`, `likes`, `seed_key` (tekil) |
+
+Quiz XP'si bu tablolara değil, yukarıdaki `user_completed_quizzes` ve `user_gamification` satırlarına yazılır.
 
 ---
 
@@ -208,7 +228,7 @@ Tüm XP değerleri tam sayıdır ve **aşağı yuvarlanır**; `float`, `round()`
 ## 8. Bilinen Sınırlamalar / Sonraki Adımlar
 
 * **Atomiklik kapsamı:** Servis kendi bağlantısında işlem açar; backend'in kendi `reading_logs` satırı farklı bir işlemde yazılıyorsa iki yazma tek işlemde değildir. (Gamification tabloları kendi içinde tamamen atomiktir.) Ortak işlem gerekirse Hafta 7'de bağlantı paylaşımı eklenebilir.
-* Quiz uç noktası bu sözleşmenin dışındadır; yalnızca tablo ve "ilk deneme" kuralı tanımlıdır.
+* Quiz uçları bu sözleşmenin dışındadır ve `docs/15_quiz_comments_gamification_api.md`'de tanımlıdır; XP kuralı Bölüm 3'tedir (kitap başına bir kez, `record_quiz`).
 * İstek hızı sınırlaması (rate limiting) Backend ekibiyle belirlenmelidir; günlük 200 XP tavanı tek başına yeterli koruma sayılmamalıdır.
 * **Liderlik tablosu sıralaması (takım kararı K4)** deterministiktir:
   * `weekly`: haftalık XP ↓ → güncel seri ↓ → toplam XP ↓ → `user_id` ↑
