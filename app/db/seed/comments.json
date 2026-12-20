@@ -1,0 +1,165 @@
+{
+  "_source": "Başlangıç yorumları. app/scripts/seed_content.py ile aktarılır. Kaynak bu dosyadır (eskiden web/lib/data/comments.ts idi; o dosya kaldırıldı).",
+  "comments": [
+    {
+      "key": "c1",
+      "book_slug": "1984",
+      "author": "Elif Kaya",
+      "color": "#f0476f",
+      "icon": "kedi",
+      "text": "Yenikonuş bölümü hâlâ aklımda. Kelimeler azalınca düşünmek de zorlaşıyor mu? Bence evet.",
+      "hours_ago": 50,
+      "likes": 12
+    },
+    {
+      "key": "c2",
+      "book_slug": "1984",
+      "author": "Mert Aydın",
+      "color": "#13a08f",
+      "icon": "kopek",
+      "text": "Son bölümü okuyunca iki gün kafam dağınık gezdim. Başka benzer kitap önerisi olan var mı?",
+      "hours_ago": 120,
+      "likes": 5
+    },
+    {
+      "key": "c3",
+      "book_slug": "simyaci",
+      "author": "Selin Özkan",
+      "color": "#f0476f",
+      "icon": "kus",
+      "text": "Yolculuğun kendisi hedeften önemli diyen kitaplar arasında en akıcısı.",
+      "hours_ago": 170,
+      "likes": 6
+    },
+    {
+      "key": "c4",
+      "book_slug": "simyaci",
+      "author": "Emre Bal",
+      "color": "#13a08f",
+      "icon": "kaplumbaga",
+      "text": "Bana biraz fazla öğüt veriyor gibi geldi ama okuması keyifliydi. Siz ne düşünüyorsunuz?",
+      "hours_ago": 75,
+      "likes": 11
+    },
+    {
+      "key": "c5",
+      "book_slug": "suc-ve-ceza",
+      "author": "Ayşe Nur",
+      "color": "#9b5cf6",
+      "icon": "tavsan",
+      "text": "Cinayetten sonraki bölümler gerilim filmi gibi. Raskolnikov'un hummalı hâli çok gerçek.",
+      "hours_ago": 98,
+      "likes": 14
+    },
+    {
+      "key": "c6",
+      "book_slug": "suc-ve-ceza",
+      "author": "Can Demir",
+      "color": "#26213f",
+      "icon": "panda",
+      "text": "Sonya'nın bölümleri sabır istiyor ama değiyor.",
+      "hours_ago": 172,
+      "likes": 8
+    },
+    {
+      "key": "c7",
+      "book_slug": "kucuk-prens",
+      "author": "Defne Sönmez",
+      "color": "#ff8a3d",
+      "icon": "sincap",
+      "text": "Tilkinin bölümünü her okuyuşumda yeni bir şey buluyorum.",
+      "hours_ago": 49,
+      "likes": 15
+    },
+    {
+      "key": "c8",
+      "book_slug": "kucuk-prens",
+      "author": "Burak Taş",
+      "color": "#5b4cf0",
+      "icon": "balik",
+      "text": "Çocuk kitabı sanıp geçmeyin derim.",
+      "hours_ago": 146,
+      "likes": 7
+    },
+    {
+      "key": "c9",
+      "book_slug": "sefiller",
+      "author": "Elif Kaya",
+      "color": "#f0476f",
+      "icon": "kedi",
+      "text": "Uzun ama Valjean ile Piskopos'un sahnesi tek başına kitabı okutmaya yeter.",
+      "hours_ago": 73,
+      "likes": 10
+    },
+    {
+      "key": "c10",
+      "book_slug": "sefiller",
+      "author": "Mert Aydın",
+      "color": "#13a08f",
+      "icon": "kopek",
+      "text": "Waterloo bölümünü atlayıp devam ettim, itiraf ediyorum.",
+      "hours_ago": 175,
+      "likes": 18
+    },
+    {
+      "key": "c11",
+      "book_slug": "hayvan-ciftligi",
+      "author": "Zeynep Yıldız",
+      "color": "#9b5cf6",
+      "icon": "panda",
+      "text": "Kısacık bir kitap ama sonunda söylenecek çok şey bırakıyor. Boxer'ın hikâyesi içimi burktu.",
+      "hours_ago": 121,
+      "likes": 9
+    },
+    {
+      "key": "c12",
+      "book_slug": "hayvan-ciftligi",
+      "author": "Can Demir",
+      "color": "#26213f",
+      "icon": "panda",
+      "text": "Okulda okutuyorlardı, o zaman sıkılmıştım. Şimdi tekrar okudum, bambaşka bir kitap.",
+      "hours_ago": 340,
+      "likes": 4
+    },
+    {
+      "key": "c13",
+      "book_slug": "donusum",
+      "author": "Zeynep Yıldız",
+      "color": "#9b5cf6",
+      "icon": "panda",
+      "text": "Kısa ama ağır. Ailenin tavrının değişimi en çok rahatsız eden kısım.",
+      "hours_ago": 97,
+      "likes": 9
+    },
+    {
+      "key": "c14",
+      "book_slug": "donusum",
+      "author": "Can Demir",
+      "color": "#26213f",
+      "icon": "panda",
+      "text": "Böceğe dönüşmesinin açıklanmaması bence çok iyi bir tercih.",
+      "hours_ago": 169,
+      "likes": 6
+    },
+    {
+      "key": "c15",
+      "book_slug": "kurk-mantolu-madonna",
+      "author": "Defne Sönmez",
+      "color": "#ff8a3d",
+      "icon": "sincap",
+      "text": "Bir oturuşta bitirdim. Raif'in sessizliği bu kadar yüksek sesle anlatılabilirmiş.",
+      "hours_ago": 47,
+      "likes": 20
+    },
+    {
+      "key": "c16",
+      "book_slug": "kurk-mantolu-madonna",
+      "author": "Burak Taş",
+      "color": "#5b4cf0",
+      "icon": "balik",
+      "text": "Maria karakteri dönemine göre fazlasıyla güçlü yazılmış.",
+      "hours_ago": 122,
+      "likes": 7
+    }
+  ]
+}
