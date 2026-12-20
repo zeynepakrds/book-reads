@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Library, Pencil, Plus, Trash2 } from "lucide-react";
 import { deleteBookAction } from "@/app/yonetim/actions";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { aBtn, aBtnPrimary, aCard, aTd, aTh } from "@/components/admin/styles";
 import { ConfirmForm } from "@/components/admin/ui";
 import { BookCover } from "@/components/BookCover";
 import { getCategory } from "@/lib/categories";
+import { getAdminStats } from "@/lib/server/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { read } from "@/lib/server/db";
+import { getBooks } from "@/lib/server/content";
 
 export const metadata: Metadata = { title: "Kitaplar" };
 
 export default async function AdminBooks({ searchParams }: { searchParams: Promise<{ durum?: string }> }) {
   await requireAdmin();
   const { durum } = await searchParams;
-  const rows = await read((d) =>
-    d.books.map((b) => ({
-      book: b,
-      questions: d.questions.filter((q) => q.bookSlug === b.slug).length,
-      comments: d.comments.filter((c) => c.bookSlug === b.slug).length,
-    })),
-  );
+  const [books, stats] = await Promise.all([getBooks(), getAdminStats()]);
+  const rows = books.map((book) => ({
+    book,
+    questions: stats.perBook.get(book.slug)?.questions ?? 0,
+    comments: stats.perBook.get(book.slug)?.comments ?? 0,
+  }));
 
   return (
     <>
@@ -30,9 +30,14 @@ export default async function AdminBooks({ searchParams }: { searchParams: Promi
         description={`${rows.length} kitap. Sıralama, sitedeki raf sırasıdır.`}
         status={durum}
         action={
-          <Link href="/yonetim/kitaplar/yeni" className={aBtnPrimary}>
-            <Plus size={16} aria-hidden /> Yeni kitap
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/yonetim/kitaplar/google" className={aBtn}>
+              <Library size={16} aria-hidden /> Google&apos;dan aktar
+            </Link>
+            <Link href="/yonetim/kitaplar/yeni" className={aBtnPrimary}>
+              <Plus size={16} aria-hidden /> Yeni kitap
+            </Link>
+          </div>
         }
       />
 
@@ -82,8 +87,8 @@ export default async function AdminBooks({ searchParams }: { searchParams: Promi
                     </Link>
                     <ConfirmForm
                       action={deleteBookAction}
-                      fields={{ slug: book.slug }}
-                      message={`"${book.title}" silinsin mi? Kitabın ${questions} sorusu ve ${comments} yorumu da silinecek. Bu işlem geri alınamaz.`}
+                      fields={{ id: book.id }}
+                      message={`"${book.title}" silinsin mi? Kitabın ${questions} sorusu ve ${comments} yorumu da silinecek. Üyelerin okuma kaydı olan kitaplar silinmez. Bu işlem geri alınamaz.`}
                     >
                       <Trash2 size={14} aria-hidden /> Sil
                     </ConfirmForm>

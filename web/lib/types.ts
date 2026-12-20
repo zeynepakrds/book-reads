@@ -26,6 +26,8 @@ export type CoverPattern =
   | "wave";
 
 export type Book = {
+  /** Backend'deki kimlik (UUID). Okuma kaydı ve raf işlemleri bununla yapılır. */
+  id: string;
   slug: string;
   title: string;
   author: string;
@@ -182,4 +184,61 @@ export type Comment = {
   /** ISO tarih. "2 gün önce" gibi metin ekranda hesaplanır. */
   createdAt: string;
   likes: number;
+  /** Oturumdaki üyenin kendi yorumu mu? */
+  mine?: boolean;
+};
+
+/* ------------------------------ Oyunlaştırma ------------------------------ */
+
+/** `GET /api/v1/gamification/me` (backend'in oyunlaştırma motoru). */
+export type GamificationState = {
+  totalXp: number;
+  weeklyXp: number;
+  level: { current: number; currentLevelXp: number; nextLevelXp: number; xpToNextLevel: number; progressPct: number };
+  streak: { current: number; longest: number; todayCounted: boolean; freezeCredits: number; minPages: number };
+  today: { effectiveDate: string; pagesRead: number; dailyTargetPages: number };
+  stats: { booksCompleted: number; totalPagesRead: number; quizzesCompleted: number };
+  badges: (Badge & { currentValue: number; targetValue: number; progressPct: number })[];
+};
+
+/* ------------------------------ Okuma rafları ------------------------------ */
+
+export type ShelfStatus = "want" | "reading" | "read";
+
+export type ShelfItem = {
+  bookId: string;
+  slug: string;
+  title: string;
+  author: string;
+  pages: number | null;
+  color: string;
+  ink: string;
+  pattern: CoverPattern;
+  status: ShelfStatus;
+  updatedAt: string;
+};
+
+/** Okuma kaydının sonucu (POST /api/v1/reading-logs). */
+export type ReadingLogResult = {
+  earnedXp: number;
+  totalXp: number;
+  level: number;
+  leveledUp: boolean;
+  streak: number;
+  streakExtended: boolean;
+  bookCompleted: boolean;
+  breakdown: { baseXp: number; targetBonusXp: number; streakBonusXp: number; bookCompletionXp: number };
+  newBadges: Badge[];
+};
+
+/** Google Books / katalog araması. */
+export type CatalogHit = { id: string; slug: string; title: string; author: string; pages: number | null };
+export type GoogleHit = {
+  googleId: string;
+  title: string;
+  author: string;
+  year: number | null;
+  pages: number | null;
+  publisher: string | null;
+  inCatalog: string | null;
 };

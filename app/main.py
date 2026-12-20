@@ -15,11 +15,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine, text
 
+from app.api.admin_panel import router as admin_panel_router
 from app.api.auth import LoginLimiters, admin_router, auth_router, users_router
 from app.api.books import router as books_router
+from app.api.content import (
+    activity_router,
+    admin_content_router,
+    comments_router,
+    quiz_router,
+)
 from app.api.errors import install_error_handlers
 from app.api.friends import router as friends_router
-from app.api.gamification import build_service, reading_logs_router
+from app.api.gamification import build_read_service, build_service, reading_logs_router
+from app.api.gamification import router as gamification_router
 from app.api.reading_shelves import router as reading_shelves_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
@@ -40,7 +48,9 @@ def create_app(
     settings = settings or get_settings()
     engine = engine or make_engine(settings.database_url)
     owns_google = google is None
-    google = google or GoogleBooksClient(settings.google_books_api_key)
+    google = google or GoogleBooksClient(
+        settings.google_books_api_key, base_url=settings.google_books_base_url
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -73,7 +83,13 @@ def create_app(
     app.state.login_failure_delay = 0.25
     app.state.friend_request_limiter = SlidingWindowLimiter(REQUESTS_PER_HOUR, REQUEST_WINDOW)
     app.state.gamification_service = build_service(engine)
+    app.state.gamification_read_service = build_read_service(engine)
     app.state.reading_log_limiter = SlidingWindowLimiter(settings.reading_logs_per_minute, 60)
+    # Quiz ve yorum sınırları web'deki değerlerle aynıdır (web/app/actions.ts).
+    app.state.quiz_start_limiter = SlidingWindowLimiter(40, 600)
+    app.state.quiz_answer_limiter = SlidingWindowLimiter(120, 60)
+    app.state.comment_user_limiter = SlidingWindowLimiter(5, 600)
+    app.state.comment_global_limiter = SlidingWindowLimiter(120, 600)
 
     if settings.cors_origins:
         app.add_middleware(
@@ -91,6 +107,12 @@ def create_app(
     app.include_router(admin_router)
     app.include_router(friends_router)
     app.include_router(reading_logs_router())
+    app.include_router(gamification_router)
+    app.include_router(quiz_router)
+    app.include_router(comments_router)
+    app.include_router(admin_content_router)
+    app.include_router(admin_panel_router)
+    app.include_router(activity_router)
     app.include_router(reading_shelves_router)
 
     @app.get("/health", tags=["system"], summary="Sağlık kontrolü")

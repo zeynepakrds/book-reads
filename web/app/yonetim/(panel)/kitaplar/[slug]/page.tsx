@@ -7,15 +7,21 @@ import { getBook } from "@/lib/server/content";
 
 export const metadata: Metadata = { title: "Kitabı düzenle" };
 
-export default async function EditBookPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function EditBookPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ durum?: string }>;
+}) {
   await requireAdmin();
-  const { slug } = await params;
+  const [{ slug }, { durum }] = await Promise.all([params, searchParams]);
   const book = await getBook(slug);
   if (!book) notFound();
 
   return (
     <>
-      <PageTitle title={`Düzenle: ${book.title}`} />
+      <PageTitle title={`Düzenle: ${book.title}`} status={durum} />
       <BookForm book={book} />
     </>
   );

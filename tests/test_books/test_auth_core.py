@@ -59,11 +59,9 @@ def test_avatar_options_and_name_limits_match_web() -> None:
 
 
 def test_session_limits_match_web() -> None:
-    users = _web("server/users.ts")
-    assert "REMEMBER_MS = 30 * 24 * 60 * 60 * 1000" in users
-    assert "SHORT_MS = 12 * 60 * 60 * 1000" in users
-    assert f"MAX_SESSIONS_PER_USER = {rules.MEMBER_MAX_SESSIONS}" in users
+    # Oturumları artık yalnızca backend yönetir; web sadece çerez ömrünü bilir.
     consts = _web("auth-constants.ts")
+    assert "REMEMBER_MAX_AGE_S = 30 * 24 * 60 * 60" in consts
     assert "SESSION_MAX_AGE_S = 8 * 60 * 60" in consts
     assert "SESSION_IDLE_MS = 45 * 60 * 1000" in consts
     assert rules.MEMBER_REMEMBER.days == 30 and rules.MEMBER_SHORT.seconds == 12 * 3600

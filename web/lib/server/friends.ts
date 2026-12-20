@@ -1,150 +1,106 @@
 import "server-only";
 import type {
+  AvatarIcon,
   ClientFriend,
   ClientFriendRequest,
   FriendActivity,
   FriendFeedItem,
-  FriendRelation,
   UserSearchHit,
 } from "@/lib/types";
-import { mutate, newId, read, type Data, type Friendship, type StoredUser } from "./db";
-import { weekKey } from "./users";
+import { api } from "./api";
 
 /**
- * Arkadaşlık sistemi (sunucu tarafı).
+ * Arkadaşlık sistemi: backend'in `/api/v1/friends` uçları (docs/13).
  *
- * - Her çift için TEK kayıt: (userLowId < userHighId). A→B ve B→A ayrı açılamaz.
- * - Karşılıklı istek (A→B beklerken B→A gönderilirse) otomatik kabul edilir.
- * - İsteği yalnızca alan taraf kabul/ret edebilir; yalnızca gönderen geri çekebilir.
- * - Reddedilen istek, geri çekilen istek ve bitirilen arkadaşlık kaydı silinir.
- * - Hiçbir fonksiyon e-posta, iç kimlik ya da şifre özeti döndürmez.
+ * Kurallar backend'dedir: çift başına tek kayıt, karşılıklı istek otomatik kabul,
+ * kabul/ret yalnızca alan tarafta, geri çekme yalnızca gönderende, engellenenle
+ * etkileşim yok. Hiçbir yanıt e-posta, iç kimlik ya da şifre özeti içermez.
+ * Arkadaşların XP/seri bilgisi ve son hareketleri `/api/v1/friends/activity`'den gelir.
  */
 
-export const MAX_FRIENDS = 200;
-export const MAX_PENDING_OUT = 30;
-
-export const FRIENDSHIP_ID_RE = /^f-[0-9a-f]{12}$/;
-
-const pairOf = (a: string, b: string) => (a < b ? ([a, b] as const) : ([b, a] as const));
-const otherOf = (f: Friendship, me: string) => (f.userLowId === me ? f.userHighId : f.userLowId);
-const involves = (f: Friendship, me: string) => f.userLowId === me || f.userHighId === me;
-
-function findPair(d: Readonly<Data>, a: string, b: string) {
-  const [lo, hi] = pairOf(a, b);
-  return d.friendships.find((f) => f.userLowId === lo && f.userHighId === hi);
-}
-
-function countFriends(d: Readonly<Data>, userId: string) {
-  return d.friendships.filter((f) => f.status === "accepted" && involves(f, userId)).length;
-}
+export const FRIENDSHIP_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type FriendOutcome = { ok: true; message: string } | { ok: false; error: string };
 
+type Profile = { username: string; display_name: string; avatar_color: string; avatar_icon: AvatarIcon };
+type BackendRequest = Profile & { friendship_id: string; created_at: string };
+type Overview = {
+  friends: (Profile & { friendship_id: string; since: string })[];
+  incoming: BackendRequest[];
+  outgoing: BackendRequest[];
+};
+type BackendActivity = {
+  book_slug: string;
+  book_title: string;
+  correct_count: number;
+  total: number;
+  xp_gained: number;
+  at: string;
+};
+type ActivityResponse = {
+  friends: (Profile & {
+    friendship_id: string;
+    total_xp: number;
+    weekly_xp: number;
+    streak: number;
+    quizzes_completed: number;
+    badge_count: number;
+    last: BackendActivity | null;
+  })[];
+  feed: (Profile & BackendActivity)[];
+};
+
+const publicProfile = (p: Profile) => ({
+  username: p.username,
+  displayName: p.display_name,
+  color: p.avatar_color,
+  icon: p.avatar_icon,
+});
+
+const toActivity = (a: BackendActivity): FriendActivity => ({
+  bookSlug: a.book_slug,
+  bookTitle: a.book_title,
+  correctCount: a.correct_count,
+  total: a.total,
+  xpGained: a.xp_gained,
+  at: a.at,
+});
+
+const toRequest = (r: BackendRequest): ClientFriendRequest => ({
+  friendshipId: r.friendship_id,
+  ...publicProfile(r),
+  createdAt: r.created_at,
+});
+
 /* --------------------------------- Yazma --------------------------------- */
 
-export async function sendRequest(meId: string, targetUsername: string): Promise<FriendOutcome> {
-  const now = Date.now();
-  return mutate((d): FriendOutcome => {
-    const target = d.users.find((u) => u.username === targetUsername);
-    if (!target) return { ok: false, error: "Bu kullanıcı adıyla bir okur bulunamadı." };
-    if (target.id === meId) return { ok: false, error: "Kendine arkadaşlık isteği gönderemezsin." };
-
-    const existing = findPair(d, meId, target.id);
-    if (existing?.status === "accepted") return { ok: false, error: "Zaten arkadaşsınız." };
-    if (existing?.status === "pending") {
-      if (existing.requesterId === meId) return { ok: false, error: "Bu okura zaten bir istek gönderdin." };
-      // Karşı taraf zaten bana istek göndermiş: iki taraf da istiyor, doğrudan kabul et.
-      if (countFriends(d, meId) >= MAX_FRIENDS) return { ok: false, error: `En fazla ${MAX_FRIENDS} arkadaşın olabilir.` };
-      existing.status = "accepted";
-      existing.respondedAt = now;
-      return { ok: true, message: `${target.displayName} ile arkadaş oldunuz!` };
-    }
-
-    const outgoing = d.friendships.filter((f) => f.status === "pending" && f.requesterId === meId).length;
-    if (outgoing >= MAX_PENDING_OUT) {
-      return { ok: false, error: "Bekleyen çok fazla isteğin var. Önce bazılarının cevaplanmasını bekle." };
-    }
-    if (countFriends(d, meId) >= MAX_FRIENDS) return { ok: false, error: `En fazla ${MAX_FRIENDS} arkadaşın olabilir.` };
-
-    const [userLowId, userHighId] = pairOf(meId, target.id);
-    d.friendships.push({
-      id: newId("f"),
-      userLowId,
-      userHighId,
-      requesterId: meId,
-      status: "pending",
-      createdAt: now,
-      respondedAt: null,
-    });
-    return { ok: true, message: `${target.displayName} adlı okura istek gönderildi.` };
-  });
+export async function sendRequest(targetUsername: string): Promise<FriendOutcome> {
+  const res = await api<Overview>("/api/v1/friends/requests", { method: "POST", body: { username: targetUsername } });
+  if (!res.ok) return { ok: false, error: res.message };
+  // Karşı taraf bana zaten istek göndermişse backend doğrudan kabul eder.
+  const friend = res.data.friends.find((f) => f.username === targetUsername);
+  if (friend) return { ok: true, message: `${friend.display_name} ile arkadaş oldunuz!` };
+  const sent = res.data.outgoing.find((r) => r.username === targetUsername);
+  return { ok: true, message: `${sent?.display_name ?? targetUsername} adlı okura istek gönderildi.` };
 }
 
-/** Gelen isteği kabul et ya da reddet. Yalnızca isteği ALAN taraf yapabilir. */
-export async function respondRequest(meId: string, friendshipId: string, accept: boolean): Promise<FriendOutcome> {
-  const now = Date.now();
-  return mutate((d): FriendOutcome => {
-    const f = d.friendships.find((x) => x.id === friendshipId);
-    // Başkasının isteği için de "bulunamadı" denir: kayıt var mı yok mu anlaşılmasın.
-    if (!f || !involves(f, meId) || f.status !== "pending" || f.requesterId === meId) {
-      return { ok: false, error: "İstek bulunamadı." };
-    }
-    if (!accept) {
-      d.friendships = d.friendships.filter((x) => x.id !== f.id);
-      return { ok: true, message: "İstek reddedildi." };
-    }
-    if (countFriends(d, meId) >= MAX_FRIENDS) return { ok: false, error: `En fazla ${MAX_FRIENDS} arkadaşın olabilir.` };
-    f.status = "accepted";
-    f.respondedAt = now;
-    return { ok: true, message: "Arkadaş oldunuz!" };
-  });
+export async function respondRequest(friendshipId: string, accept: boolean): Promise<FriendOutcome> {
+  const res = await api(`/api/v1/friends/requests/${friendshipId}/${accept ? "accept" : "decline"}`, { method: "POST" });
+  if (!res.ok) return { ok: false, error: res.message };
+  return { ok: true, message: accept ? "Arkadaş oldunuz!" : "İstek reddedildi." };
 }
 
-/** Gönderdiğin bekleyen isteği geri çek. */
-export async function cancelRequest(meId: string, friendshipId: string): Promise<FriendOutcome> {
-  return mutate((d): FriendOutcome => {
-    const f = d.friendships.find((x) => x.id === friendshipId);
-    if (!f || f.status !== "pending" || f.requesterId !== meId) return { ok: false, error: "İstek bulunamadı." };
-    d.friendships = d.friendships.filter((x) => x.id !== f.id);
-    return { ok: true, message: "İstek geri çekildi." };
-  });
+export async function cancelRequest(friendshipId: string): Promise<FriendOutcome> {
+  const res = await api(`/api/v1/friends/requests/${friendshipId}`, { method: "DELETE" });
+  return res.ok ? { ok: true, message: "İstek geri çekildi." } : { ok: false, error: res.message };
 }
 
-/** Arkadaşlıktan çık (iki taraftan biri yapabilir). */
-export async function removeFriend(meId: string, friendshipId: string): Promise<FriendOutcome> {
-  return mutate((d): FriendOutcome => {
-    const f = d.friendships.find((x) => x.id === friendshipId);
-    if (!f || !involves(f, meId) || f.status !== "accepted") return { ok: false, error: "Arkadaşlık bulunamadı." };
-    d.friendships = d.friendships.filter((x) => x.id !== f.id);
-    return { ok: true, message: "Arkadaşlıktan çıkarıldı." };
-  });
+export async function removeFriend(friendshipId: string): Promise<FriendOutcome> {
+  const res = await api(`/api/v1/friends/${friendshipId}`, { method: "DELETE" });
+  return res.ok ? { ok: true, message: "Arkadaşlıktan çıkarıldı." } : { ok: false, error: res.message };
 }
 
 /* --------------------------------- Okuma --------------------------------- */
-
-function toActivity(d: Readonly<Data>, a: Data["activity"][number]): FriendActivity {
-  return {
-    bookSlug: a.bookSlug,
-    bookTitle: d.books.find((b) => b.slug === a.bookSlug)?.title ?? "Bir kitap",
-    correctCount: a.correctCount,
-    total: a.total,
-    xpGained: a.xpGained,
-    at: new Date(a.at).toISOString(),
-  };
-}
-
-function lastActivity(d: Readonly<Data>, userId: string): FriendActivity | null {
-  let best: Data["activity"][number] | undefined;
-  for (const a of d.activity) if (a.userId === userId && (!best || a.at > best.at)) best = a;
-  return best ? toActivity(d, best) : null;
-}
-
-const publicProfile = (u: StoredUser) => ({
-  username: u.username,
-  displayName: u.displayName,
-  color: u.color,
-  icon: u.icon,
-});
 
 export type FriendsOverview = {
   friends: ClientFriend[];
@@ -153,79 +109,49 @@ export type FriendsOverview = {
   feed: FriendFeedItem[];
 };
 
-export async function getOverview(meId: string): Promise<FriendsOverview> {
-  const wk = weekKey();
-  return read((d) => {
-    const users = new Map(d.users.map((u) => [u.id, u]));
-    const friends: ClientFriend[] = [];
-    const friendIds = new Set<string>();
-    const incoming: ClientFriendRequest[] = [];
-    const outgoing: ClientFriendRequest[] = [];
+export async function getOverview(): Promise<FriendsOverview> {
+  const [overview, activity] = await Promise.all([
+    api<Overview>("/api/v1/friends"),
+    api<ActivityResponse>("/api/v1/friends/activity"),
+  ]);
+  if (!overview.ok) throw new Error(`Arkadaşlar yüklenemedi: ${overview.message}`);
+  const stats = new Map(activity.ok ? activity.data.friends.map((f) => [f.friendship_id, f]) : []);
 
-    for (const f of d.friendships) {
-      if (!involves(f, meId)) continue;
-      const other = users.get(otherOf(f, meId));
-      if (!other) continue;
-      if (f.status === "accepted") {
-        friendIds.add(other.id);
-        friends.push({
-          friendshipId: f.id,
-          ...publicProfile(other),
-          xp: other.xp,
-          weeklyXp: other.weekKey === wk ? other.weeklyXp : 0,
-          streak: other.streak,
-          quizzesCompleted: other.quizzesCompleted,
-          badgeCount: other.badges.length,
-          last: lastActivity(d, other.id),
-        });
-      } else {
-        const req: ClientFriendRequest = {
-          friendshipId: f.id,
-          ...publicProfile(other),
-          createdAt: new Date(f.createdAt).toISOString(),
-        };
-        (f.requesterId === meId ? outgoing : incoming).push(req);
-      }
-    }
-
-    // En yeni hareketi olan arkadaş en üstte; hareketsizler XP'ye göre.
-    friends.sort((a, b) => (b.last ? Date.parse(b.last.at) : 0) - (a.last ? Date.parse(a.last.at) : 0) || b.xp - a.xp);
-    incoming.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    outgoing.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-
-    const feed: FriendFeedItem[] = d.activity
-      .filter((a) => friendIds.has(a.userId))
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 15)
-      .flatMap((a) => {
-        const u = users.get(a.userId);
-        return u ? [{ ...toActivity(d, a), ...publicProfile(u) }] : [];
-      });
-
-    return { friends, incoming, outgoing, feed };
+  const friends: ClientFriend[] = overview.data.friends.map((f) => {
+    const s = stats.get(f.friendship_id);
+    return {
+      friendshipId: f.friendship_id,
+      ...publicProfile(f),
+      xp: s?.total_xp ?? 0,
+      weeklyXp: s?.weekly_xp ?? 0,
+      streak: s?.streak ?? 0,
+      quizzesCompleted: s?.quizzes_completed ?? 0,
+      badgeCount: s?.badge_count ?? 0,
+      last: s?.last ? toActivity(s.last) : null,
+    };
   });
+  // En yeni hareketi olan arkadaş en üstte; hareketsizler XP'ye göre.
+  friends.sort((a, b) => (b.last ? Date.parse(b.last.at) : 0) - (a.last ? Date.parse(a.last.at) : 0) || b.xp - a.xp);
+
+  const byNewest = (a: ClientFriendRequest, b: ClientFriendRequest) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  return {
+    friends,
+    incoming: overview.data.incoming.map(toRequest).sort(byNewest),
+    outgoing: overview.data.outgoing.map(toRequest).sort(byNewest),
+    feed: activity.ok ? activity.data.feed.map((a) => ({ ...toActivity(a), ...publicProfile(a) })) : [],
+  };
 }
 
-/** Kullanıcı adının başına göre arama (en az 2 karakter, en çok 8 sonuç). */
-export async function searchUsers(meId: string, query: string): Promise<UserSearchHit[]> {
+/** Kullanıcı adının başına göre arama (en az 2 karakter). E-posta asla dönmez. */
+export async function searchUsers(query: string): Promise<UserSearchHit[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || q.length > 20) return [];
-  return read((d) =>
-    d.users
-      .filter((u) => u.id !== meId && u.username.startsWith(q))
-      // Tam eşleşme en üstte, sonra ada göre.
-      .sort((a, b) => Number(b.username === q) - Number(a.username === q) || a.username.localeCompare(b.username))
-      .slice(0, 8)
-      .map((u): UserSearchHit => {
-        const f = findPair(d, meId, u.id);
-        const relation: FriendRelation = !f
-          ? "none"
-          : f.status === "accepted"
-            ? "friend"
-            : f.requesterId === meId
-              ? "sent"
-              : "received";
-        return { ...publicProfile(u), relation };
-      }),
+  const res = await api<{ results: (Profile & { relation: UserSearchHit["relation"] | "blocked" })[] }>(
+    "/api/v1/friends/search",
+    { query: { q } },
   );
+  if (!res.ok) return [];
+  return res.data.results
+    .filter((r) => r.relation !== "blocked")
+    .map((r) => ({ ...publicProfile(r), relation: r.relation as UserSearchHit["relation"] }));
 }

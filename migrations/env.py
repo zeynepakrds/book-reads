@@ -6,7 +6,7 @@ from alembic import context
 from sqlalchemy import pool
 
 from app.config import get_settings
-from app.db import friends, models, reading_shelves, users  # noqa: F401  (tabloları Base.metadata'ya kaydeder)
+from app.db import content, friends, models, reading_shelves, users  # noqa: F401  (tabloları Base.metadata'ya kaydeder)
 from app.db.base import Base, make_engine
 
 config = context.config

@@ -1,11 +1,12 @@
-// Ayraç uçtan uca testleri: güvenlik, üyelik, quiz ve yönetim paneli.
+// Ayraç uçtan uca testleri: güvenlik, üyelik, quiz, XP, raflar, okuma kaydı,
+// arkadaşlık ve yönetim paneli. Web, verinin tek kaynağı olan backend'e (FastAPI) bağlıdır.
 //
 // Çalıştırma (web/ klasöründe, başka bir şey açmaya gerek yok):
 //   npm run test:e2e
 //
-// `tests/run-e2e.mjs` testi YALIN bir ortamda çalıştırır: boş geçici veri
-// klasörü, kendi test yöneticisi, boş bir port ve taze bir sunucu. Gerçek
-// `data/` klasörüne ve gerçek yönetici hesabına hiç dokunulmaz; hız sınırları
+// `tests/run-e2e.mjs` testi YALIN bir ortamda çalıştırır: geçici bir SQLite
+// veritabanıyla taze bir backend (uvicorn), kendi test yöneticisi, boş portlar
+// ve taze bir web sunucusu. Gerçek veritabanına hiç dokunulmaz; hız sınırları
 // da her çalıştırmada sıfırdan başlar. Bu dosya doğrudan çalıştırılırsa
 // reddedilir (E2E_ISOLATED=1 yalnızca o betik tarafından verilir).
 
@@ -15,6 +16,8 @@ const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const ADMIN_USER = process.env.ADMIN_TEST_USER;
 const ADMIN_PASS = process.env.ADMIN_TEST_PASS;
 const DIST_DIR = process.env.AYRAC_DIST_DIR ?? ".next";
+const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 if (process.env.E2E_ISOLATED !== "1") {
   console.error("Bu test gerçek veriyi silebilir. `npm run test:e2e` ile çalıştırın (yalıtılmış ortam kurar).");
@@ -23,9 +26,11 @@ if (process.env.E2E_ISOLATED !== "1") {
 
 let pass = 0;
 let fail = 0;
-const ok = (cond, msg) => {
+const ok = (cond, msg, detail) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? "GEÇTİ " : "KALDI!"}  ${msg}`);
+  // Başarısız kontrolde teşhis için yanıtın başı yazdırılır.
+  if (!cond && detail !== undefined) console.log(`        ↳ ${String(detail).replace(/\s+/g, " ").slice(0, 400)}`);
 };
 const section = (title) => console.log(`\n— ${title} —`);
 
@@ -43,7 +48,11 @@ const decode = (v) => (v ?? "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 /** JavaScript'siz bir tarayıcı gibi formu gönderir (React'in gizli eylem alanlarıyla). */
 async function submitForm(path, fields, cookie, origin = BASE) {
-  const html = await (await fetch(`${BASE}${path}`, { headers: cookie ? { Cookie: cookie } : {} })).text();
+  const page = await (await fetch(`${BASE}${path}`, { headers: cookie ? { Cookie: cookie } : {} })).text();
+  // Sayfada birden çok form olabilir (ör. panel menüsündeki "Çıkış yap"): yalnızca
+  // gönderilen alanlardan birini içeren formun gizli eylem alanları alınır.
+  const forms = [...page.matchAll(/<form[\s>][\s\S]*?<\/form>/g)].map((m) => m[0]);
+  const html = forms.find((form) => Object.keys(fields).some((k) => form.includes(`name="${k}"`))) ?? page;
   const fd = new FormData();
   for (const m of html.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?/g)) {
     if (m[1].startsWith("$ACTION")) fd.append(m[1], decode(m[2]));
@@ -60,11 +69,16 @@ async function submitForm(path, fields, cookie, origin = BASE) {
 
 /** Bağlanmamış (bound olmayan) bir eylemi form gibi çağırır: <form action={eylem}> */
 async function postAction(name, path, fields, cookie) {
+  return (await postActionFull(name, path, fields, cookie)).status;
+}
+
+/** postAction gibi; yönlendirme adresini de döner (eylemin sonucu ?durum= ile gelir). */
+async function postActionFull(name, path, fields, cookie) {
   const fd = new FormData();
   fd.append(`$ACTION_ID_${actionId(name)}`, "");
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
   const r = await fetch(`${BASE}${path}`, { method: "POST", body: fd, redirect: "manual", headers: { Origin: BASE, Cookie: cookie } });
-  return r.status;
+  return { status: r.status, location: r.headers.get("location") ?? r.headers.get("x-action-redirect") ?? "" };
 }
 
 /** İstemciden çağrılan bir sunucu eylemi (JSON argümanlarla). */
@@ -85,9 +99,12 @@ async function callAction(name, args, cookie, page = "/") {
 
 const userJar = (setCookie) => (setCookie.match(/ayrac-oturum=[A-Za-z0-9_-]{43}/) ?? [""])[0];
 const adminJar = (setCookie) => (setCookie.match(/ayrac-yonetim=[A-Za-z0-9_-]{43}/) ?? [""])[0];
+// Eylem yanıtı yeniden çizilen sayfayı da taşır (kök layout'ta hesabın rozetleri var);
+// bu yüzden rozetler yalnızca eylem sonucundaki `newBadges` dizisinde aranır.
+const newBadges = (txt) => (txt.match(/"newBadges":\[(.*?)\]/) ?? [null, null])[1];
 
 // Sayfaları bir kez açarak derlenmelerini sağla.
-for (const p of ["/", "/giris", "/uye-ol", "/kitaplar/simyaci", "/meydan-okuma/simyaci", "/arkadaslar", "/yonetim/giris"]) {
+for (const p of ["/", "/giris", "/uye-ol", "/kitaplar/simyaci", "/kitaplar/ara", "/meydan-okuma/simyaci", "/raflarim", "/profil", "/arkadaslar", "/yonetim/giris"]) {
   await fetch(`${BASE}${p}`, { redirect: "manual" });
 }
 
@@ -162,11 +179,17 @@ section("Quiz (puan sunucuda)");
 let t = await callAction("startQuiz", ["simyaci", "tek"]);
 ok(t.includes('"needLogin":true'), "Misafir tur başlatamadı");
 t = await callAction("startQuiz", ["simyaci", "tek"], jar);
-const attemptId = (t.match(/"attemptId":"(t-[0-9a-f]{12})"/) ?? [])[1];
-const qids = [...t.matchAll(/"id":"(simyaci-[^"]+)"/g)].map((m) => m[1]);
-ok(Boolean(attemptId) && qids.length === 4 && !t.includes('"correct"'), `Üye tur başlattı (${qids.length} soru, cevaplar gönderilmedi)`);
+const attemptId = (t.match(new RegExp(`"attemptId":"(${UUID})"`)) ?? [])[1];
+const asked = [...t.matchAll(new RegExp(`"id":"(${UUID})","bookSlug":"simyaci","text":"((?:[^"\\\\]|\\\\.)*)"`, "g"))];
+const qids = asked.map((m) => m[1]);
+ok(Boolean(attemptId) && qids.length === 4 && !t.includes('"correct'), `Üye tur başlattı (${qids.length} soru, cevaplar gönderilmedi)`);
 
-const correct = { "simyaci-1": 0, "simyaci-2": 1, "simyaci-3": 2, "simyaci-4": 3 };
+// Doğru cevaplar test tarafında tohum dosyasından bilinir (tarayıcıya hiç gönderilmez).
+const seed = JSON.parse(readFileSync(process.env.SEED_QUESTIONS, "utf8")).questions;
+const correct = Object.fromEntries(
+  asked.map((m) => [m[1], seed.find((q) => q.book_slug === "simyaci" && q.text === JSON.parse(`"${m[2]}"`))?.correct_index]),
+);
+ok(Object.values(correct).every((v) => Number.isInteger(v)), "Sorular tohum verisiyle eşleşti");
 ok((await callAction("answerQuestion", [attemptId, qids[2], 0], jar)).includes("Soru sırası"), "Sıra atlanarak cevap verilemedi");
 const a1 = await callAction("answerQuestion", [attemptId, qids[0], correct[qids[0]]], jar);
 const pts = Number((a1.match(/"points":(\d+)/) ?? [])[1]);
@@ -181,10 +204,40 @@ for (let i = 1; i < qids.length; i++) {
 }
 const xp = Number((last.match(/"xpGained":(\d+)/) ?? [])[1]);
 ok(last.includes('"done":true') && xp > 0, `Tur bitti, hesaba +${xp} XP yazıldı`);
-ok(last.includes('"id":"ilk-sayfa"') && last.includes('"id":"kusursuz"'), "Rozetler sunucuda verildi");
+const quizTotal = Number((last.match(/"totalXp":(\d+)/) ?? [])[1]);
+ok(newBadges(last) !== null && quizTotal === xp, `XP oyunlaştırma motoruyla yazıldı (toplam ${quizTotal})`);
 const profile = strip(await (await fetch(`${BASE}/profil`, { headers: { Cookie: jar } })).text());
-ok(profile.includes(`@${USER}`) && profile.includes("Kusursuz"), "Profil gerçek üye verisini gösteriyor");
+ok(profile.includes(`@${USER}`) && profile.includes(`Toplam ${quizTotal} XP`), "Profil XP'yi backend'den (/gamification/me) gösteriyor");
+ok(profile.includes("İlk Adım") && profile.includes("Rozetler"), "Profilde backend rozet kataloğu var");
 ok((await (await fetch(`${BASE}/siralama`)).text()).includes(USER), "Üye sıralamada görünüyor");
+
+section("Raflar ve okuma kaydı");
+
+const simyaci = await (await fetch(`${BACKEND}/api/v1/books/by-slug/simyaci`)).json();
+ok(new RegExp(`^${UUID}$`).test(simyaci.id) && simyaci.page_count > 0, `Kitap backend'den geldi (${simyaci.page_count} sayfa)`);
+ok((await callAction("updateShelf", [simyaci.id, "reading"])).includes('"needLogin":true'), "Misafir rafa kitap ekleyemedi");
+ok((await callAction("updateShelf", [simyaci.id, "reading"], jar)).includes('"ok":true'), "Kitap 'Okuyorum' rafına eklendi");
+ok((await callAction("updateShelf", ["bozuk-kimlik", "reading"], jar)).includes("Geçersiz"), "Bozuk kitap kimliği reddedildi");
+let shelves = strip(await (await fetch(`${BASE}/raflarim`, { headers: { Cookie: jar } })).text());
+ok(shelves.includes("Simyacı") && shelves.includes("Bugün kaç sayfa okudun?"), "Raflarım sayfası kitabı ve okuma formunu gösteriyor");
+ok((await fetch(`${BASE}/raflarim`, { redirect: "manual" })).status === 307, "Misafir raflarım → giriş sayfasına yönlendi");
+
+const key = crypto.randomUUID();
+ok((await callAction("logReadingAction", [{ bookId: simyaci.id, pages: 0, idempotencyKey: key }], jar)).includes("1 ile 1000"), "Geçersiz sayfa sayısı reddedildi");
+const log1 = await callAction("logReadingAction", [{ bookId: simyaci.id, pages: simyaci.page_count, idempotencyKey: key }], jar);
+const earned = Number((log1.match(/"earnedXp":(\d+)/) ?? [])[1]);
+const afterLog = Number((log1.match(/"totalXp":(\d+)/) ?? [])[1]);
+ok(log1.includes('"ok":true') && earned > 0 && afterLog === quizTotal + earned, `Okuma kaydı +${earned} XP verdi (toplam ${afterLog})`);
+ok(log1.includes('"streak":1') && log1.includes('"bookCompleted":true'), "Seri başladı, kitap bitti");
+ok((newBadges(log1) ?? "").includes('"id":"first_step"'), "Yeni rozet (İlk Adım) gösterildi", log1);
+const log2 = await callAction("logReadingAction", [{ bookId: simyaci.id, pages: simyaci.page_count, idempotencyKey: key }], jar);
+ok(log2.includes(`"totalXp":${afterLog}`) && newBadges(log2) === "", "Aynı Idempotency-Key ile tekrar: XP ikinci kez verilmedi", log2);
+const profile2 = strip(await (await fetch(`${BASE}/profil`, { headers: { Cookie: jar } })).text());
+ok(profile2.includes(`Toplam ${afterLog} XP`), "Profil okuma kaydından sonraki XP'yi gösteriyor");
+shelves = strip(await (await fetch(`${BASE}/raflarim`, { headers: { Cookie: jar } })).text());
+ok(!shelves.includes("Bugün kaç sayfa okudun?") && shelves.includes("Simyacı"), "Biten kitap 'Okudum' rafına taşındı");
+const search = strip(await (await fetch(`${BASE}/kitaplar/ara?q=sefiller`, { headers: { Cookie: jar } })).text());
+ok(search.includes("Sefiller") && search.includes("Okuyacağım"), "Katalog araması sonuç ve raf düğmeleri gösteriyor");
 
 section("Yorum ve profil");
 
@@ -212,7 +265,7 @@ const jar3 = await reg(USER3);
 ok(Boolean(jar2) && Boolean(jar3), "İki ek deneme üyesi kaydedildi");
 
 const friendsHtml = async (cookie) => strip(await (await fetch(`${BASE}/arkadaslar`, { headers: { Cookie: cookie } })).text());
-const reqId = (html) => (html.match(/f-[0-9a-f]{12}/) ?? [])[0];
+const reqId = (html) => (html.match(new RegExp(`friendshipId\\\\?":\\\\?"(${UUID})`)) ?? [])[1];
 
 const guestFriends = await fetch(`${BASE}/arkadaslar`, { redirect: "manual" });
 ok(guestFriends.status === 200 && (await guestFriends.text()).includes("Üye ol"), "Misafir arkadaşlar sayfasında giriş çağrısı görüyor");
@@ -282,11 +335,15 @@ ok((await callAction("startQuiz", ["simyaci", "tek"], jar)).includes('"needLogin
 /* ============================ Yönetim paneli ============================ */
 section("Yönetim paneli");
 
+// Yönetim bölümünde üye tarafını da denemek için USER2 yeniden giriş yapar (en sonda silinir).
+const jar2Admin = userJar((await submitForm("/giris", { kimlik: USER2, sifre: PASS, sonra: "/" })).cookie);
+ok(Boolean(jar2Admin), "Deneme üyesi yeniden giriş yaptı");
+
 if (!ADMIN_USER || !ADMIN_PASS) {
   ok(false, "ADMIN_TEST_USER / ADMIN_TEST_PASS verilmedi; yönetim paneli testleri çalışamadı");
 } else {
-  const anon = await postAction("deleteBookAction", "/yonetim/kitaplar", { slug: "1984" }, "");
-  ok((await fetch(`${BASE}/kitaplar/1984`)).status === 200, `Oturumsuz kitap silme isteği işe yaramadı (yanıt ${anon})`);
+  const anon = await postAction("deleteBookAction", "/yonetim/kitaplar", { id: simyaci.id }, "");
+  ok((await fetch(`${BASE}/kitaplar/simyaci`)).status === 200, `Oturumsuz kitap silme isteği işe yaramadı (yanıt ${anon})`);
 
   const bad = await submitForm("/yonetim/giris", { kullanici: ADMIN_USER, sifre: "yanlis-sifre-123" });
   ok(!adminJar(bad.cookie) && bad.html.includes("hatalı"), "Yanlış admin şifresi reddedildi");
@@ -298,15 +355,127 @@ if (!ADMIN_USER || !ADMIN_PASS) {
   ok(Boolean(admin) && good.location === "/yonetim", "Admin girişi başarılı");
   ok(/HttpOnly/i.test(good.cookie) && /SameSite=strict/i.test(good.cookie), "Admin çerezi HttpOnly + SameSite=Strict");
 
-  for (const p of ["/yonetim", "/yonetim/kitaplar", "/yonetim/kitaplar/yeni", "/yonetim/kitaplar/1984", "/yonetim/sorular", "/yonetim/sorular/1984-1", "/yonetim/yorumlar", "/yonetim/uyeler", "/yonetim/guvenlik"]) {
+  const questionsHtml = await (await fetch(`${BASE}/yonetim/sorular`, { headers: { Cookie: admin } })).text();
+  const qid = (questionsHtml.match(new RegExp(`/yonetim/sorular/(${UUID})`)) ?? [])[1];
+  ok(Boolean(qid) && questionsHtml.includes("Doğru cevap"), "Yönetici soruları doğru cevaplarıyla görüyor");
+  for (const p of ["/yonetim", "/yonetim/kitaplar", "/yonetim/kitaplar/yeni", "/yonetim/kitaplar/google", "/yonetim/kitaplar/1984", "/yonetim/sorular", `/yonetim/sorular/${qid}`, "/yonetim/yorumlar", "/yonetim/uyeler", "/yonetim/guvenlik"]) {
     const res = await fetch(`${BASE}${p}`, { headers: { Cookie: admin }, redirect: "manual" });
-    ok(res.status === 200, `Panel ${p} açıldı`);
+    ok(res.status === 200, `Panel ${p} açıldı`, res.status === 200 ? "" : `durum ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   const fakeBody = await (await fetch(`${BASE}/yonetim`, { headers: { Cookie: "ayrac-yonetim=" + "A".repeat(43) } })).text();
   ok(fakeBody.includes("Yönetici girişi"), "Sahte admin çereziyle panele girilemedi");
 
+  /* ------------------------- Yönetim formları ------------------------- */
+  section("Yönetim formları");
+  const page = async (path) => (await fetch(`${BASE}${path}`, { headers: { Cookie: admin } })).text();
+  const SLUG = `e2e-kitap-${RUN}`;
+  const bookFields = {
+    mod: "yeni",
+    title: `E2E Kitabı ${RUN}`,
+    author: "Deneme Yazar",
+    slug: SLUG,
+    category: "dunya-klasikleri",
+    year: "1999",
+    pages: "120",
+    readMinutes: "6",
+    difficulty: "2",
+    color: "#13a08f",
+    ink: "#ffffff",
+    pattern: "dots",
+    tagline: "Uçtan uca testin oluşturduğu kitap.",
+    summary: "Bu kitap uçtan uca test sırasında yönetim panelinden eklendi. Özet en az kırk karakter olmalı.",
+    idea1Title: "Birinci fikir",
+    idea1Text: "Test verisi gerçek veriye karışmamalı.",
+  };
+
+  let f = await submitForm("/yonetim/kitaplar/yeni", { ...bookFields, summary: "kısa", idea1Title: "", idea1Text: "" }, admin);
+  ok(!f.location && strip(f.html).includes("Formda düzeltilmesi gereken alanlar var"), "Eksik kitap formu reddedildi (alan hataları gösterildi)", f.html.slice(0, 200));
+  f = await submitForm("/yonetim/kitaplar/yeni", bookFields, admin);
+  ok((f.location ?? "").includes("/yonetim/kitaplar?durum=eklendi"), "Panelden kitap eklendi", `durum ${f.status} ${f.location}`);
+  const bookPage = await fetch(`${BASE}/kitaplar/${SLUG}`);
+  ok(bookPage.status === 200 && strip(await bookPage.text()).includes(bookFields.title), "Eklenen kitap sitede görünüyor");
+  f = await submitForm("/yonetim/kitaplar/yeni", { ...bookFields, title: "Başka bir başlık" }, admin);
+  ok(!f.location && f.html.includes("Başka bir adres seç"), "Aynı adresle ikinci kitap eklenemedi");
+
+  const created = await (await fetch(`${BACKEND}/api/v1/books/by-slug/${SLUG}`)).json();
+  f = await submitForm(`/yonetim/kitaplar/${SLUG}`, { ...bookFields, mod: "duzenle", id: created.id, tagline: "Düzenlenmiş tanıtım cümlesi." }, admin);
+  ok((f.location ?? "").includes("durum=guncellendi"), "Kitap düzenlendi", `durum ${f.status} ${f.location}`);
+  ok(strip(await (await fetch(`${BASE}/kitaplar/${SLUG}`)).text()).includes("Düzenlenmiş tanıtım cümlesi."), "Düzenleme sitede görünüyor");
+  const after = await (await fetch(`${BACKEND}/api/v1/books/by-slug/${SLUG}`)).json();
+  ok(after.slug === SLUG && after.id === created.id && after.page_count === 120, "Düzenleme adresi ve kimliği değiştirmedi");
+
+  const qFields = {
+    mod: "yeni",
+    bookSlug: SLUG,
+    text: "Bu kitabı hangi test ekledi?",
+    o0: "Birim testi",
+    o1: "Uçtan uca test",
+    o2: "Yük testi",
+    o3: "Duman testi",
+    correct: "1",
+    explanation: "Kitap e2e testi tarafından eklendi.",
+  };
+  f = await submitForm("/yonetim/sorular/yeni", { ...qFields, o3: "birim TESTI" }, admin);
+  ok(!f.location && f.html.includes("Şıklar birbirinden farklı olmalı"), "Aynı şıklı soru reddedildi");
+  f = await submitForm("/yonetim/sorular/yeni", qFields, admin);
+  ok((f.location ?? "").includes(`/yonetim/sorular?kitap=${SLUG}&durum=eklendi`), "Panelden soru eklendi", `durum ${f.status} ${f.location}`);
+  let qHtml = await page(`/yonetim/sorular?kitap=${SLUG}`);
+  const newQid = (qHtml.match(new RegExp(`/yonetim/sorular/(${UUID})`)) ?? [])[1];
+  ok(Boolean(newQid) && strip(qHtml).includes(qFields.text), "Yeni soru listede");
+  const counts = await (await fetch(`${BACKEND}/api/v1/quiz/questions/counts`)).json();
+  ok(counts[SLUG] === 1, "Soru sayısı backend'de güncellendi");
+  const pub = await (await fetch(`${BACKEND}/api/v1/quiz/questions?book=${SLUG}`)).text();
+  ok(pub.includes(qFields.text) && !pub.includes("correct") && !pub.includes(qFields.explanation), "Herkese açık soru listesinde doğru cevap yok");
+
+  f = await submitForm(`/yonetim/sorular/${newQid}`, { ...qFields, mod: "duzenle", id: newQid, text: "Bu kitabı hangi test ekledi (düzenlendi)?", correct: "2" }, admin);
+  ok((f.location ?? "").includes("durum=guncellendi"), "Soru düzenlendi", `durum ${f.status} ${f.location}`);
+  qHtml = strip(await page(`/yonetim/sorular?kitap=${SLUG}`));
+  ok(qHtml.includes("(düzenlendi)"), "Düzenlenen soru listede");
+  const t2 = await callAction("startQuiz", [SLUG, "tek"], jar2Admin);
+  ok(t2.includes("(düzenlendi)"), "Üye, düzenlenen soruyla tur başlatabildi");
+  let r2 = await postActionFull("deleteQuestionAction", "/yonetim/sorular", { id: newQid, kitap: SLUG }, admin);
+  ok(r2.location.includes("durum=silindi") && !strip(await page(`/yonetim/sorular?kitap=${SLUG}`)).includes("(düzenlendi)"), "Soru silindi", JSON.stringify(r2));
+
+  // Yorum silme: bu çalıştırmanın üyesinin yazdığı yorum.
+  const cHtml = await page("/yonetim/yorumlar?kitap=simyaci");
+  const cRow = [...cHtml.matchAll(/<li[\s>][\s\S]*?<\/li>/g)].map((m) => m[0]).find((row) => row.includes("Çok sevdim"));
+  const cid = (cRow?.match(new RegExp(`name="id" value="(${UUID})"`)) ?? [])[1];
+  ok(Boolean(cid), "Üyenin yorumu yönetim listesinde");
+  r2 = await postActionFull("deleteCommentAction", "/yonetim/yorumlar", { id: cid ?? "", kitap: "simyaci" }, admin);
+  ok(r2.location.includes("durum=silindi") && !(await (await fetch(`${BASE}/kitaplar/simyaci`)).text()).includes("Çok sevdim"), "Yorum silindi, sitede görünmüyor", JSON.stringify(r2));
+
+  // Kitap silme: okuma kaydı olan kitap korunur, olmayan silinir.
+  r2 = await postActionFull("deleteBookAction", "/yonetim/kitaplar", { id: simyaci.id }, admin);
+  ok(r2.location.includes("durum=kullanimda") && (await fetch(`${BASE}/kitaplar/simyaci`)).status === 200, "Okuma kaydı olan kitap silinmedi (XP geçmişi korunur)", JSON.stringify(r2));
+  r2 = await postActionFull("deleteBookAction", "/yonetim/kitaplar", { id: created.id }, admin);
+  ok(r2.location.includes("durum=silindi") && (await fetch(`${BASE}/kitaplar/${SLUG}`)).status === 404, "Okuma kaydı olmayan kitap silindi", JSON.stringify(r2));
+  ok(strip(await page("/yonetim/kitaplar?durum=kullanimda")).includes("Bu kitap silinemedi"), "Silinemeyen kitap için uyarı gösteriliyor");
+
+  /* ------------------------ Google Books (isteğe bağlı) ------------------------ */
+  // Varsayılan: backend yerel sahte Google Books'a bağlı (run-e2e.mjs). E2E_GOOGLE=off ile atlanır.
+  if (process.env.E2E_GOOGLE !== "off") {
+    section("Google Books");
+    const gHtml = await page("/yonetim/kitaplar/google?q=Tutunamayanlar");
+    const gid = (gHtml.match(/name="googleId" value="([A-Za-z0-9_-]{1,32})"/) ?? [])[1];
+    ok(Boolean(gid), "Google Books araması sonuç döndü", (strip(gHtml).match(/(Google Books[^<"]{0,100}|role="alert"[^<]{0,200}|Bu seçimde[^<]{0,60}|sonuç yok)/g) ?? []).join(" | "));
+    if (gid) {
+      r2 = await postActionFull("importGoogleBookAction", "/yonetim/kitaplar/google", { googleId: gid, category: "turk-edebiyati" }, admin);
+      const imported = (r2.location.match(/\/yonetim\/kitaplar\/([a-z0-9-]+)\?durum=aktarildi/) ?? [])[1];
+      ok(Boolean(imported), "Google'dan kataloğa aktarıldı", JSON.stringify(r2));
+      ok(imported && (await fetch(`${BASE}/kitaplar/${imported}`)).status === 200, "Aktarılan kitap sitede açılıyor");
+      ok(imported && (await fetch(`${BASE}/yonetim/kitaplar/${imported}?durum=aktarildi`, { headers: { Cookie: admin } })).status === 200, "Aktarılan kitabın düzenleme sayfası açılıyor");
+      r2 = await postActionFull("importGoogleBookAction", "/yonetim/kitaplar/google", { googleId: gid }, admin);
+      ok(r2.location.includes("durum=zaten-var"), "Aynı kitap ikinci kez aktarılamadı", JSON.stringify(r2));
+      const ms = strip(await (await fetch(`${BASE}/kitaplar/ara?q=Tutunamayanlar&kaynak=google`, { headers: { Cookie: jar2Admin } })).text());
+      ok(ms.includes("Google Books (") && ms.includes("Katalogda var"), "Üye araması Google sonuçlarını ve katalog eşleşmesini gösteriyor", ms.slice(-500));
+    }
+  } else {
+    console.log("\n(Google Books testleri atlandı: E2E_GOOGLE=off)");
+  }
+
   const members = await (await fetch(`${BASE}/yonetim/uyeler`, { headers: { Cookie: admin } })).text();
   ok(!members.includes("scrypt:"), "Üyeler sayfasında şifre özeti yok");
+  ok(strip(members).includes(`@${ADMIN_USER}<`) && members.includes("Yönetici"), "Yönetici rolü üyeler listesinde görünüyor");
 
   // Temizlik: SADECE bu çalıştırmanın açtığı deneme üyesini sil.
   // Her satır kendi <tr>...</tr> sınırı içinde incelenir; sayfanın sonundaki
@@ -316,7 +485,7 @@ if (!ADMIN_USER || !ADMIN_PASS) {
   const testIds = new Set(
     rowsOf(members)
       .filter((row) => [USER, USER2, USER3].some((n) => strip(row).includes(`@${n}<`)))
-      .map((row) => (row.match(/name="id" value="(u-[0-9a-f]{12})"/) ?? [])[1])
+      .map((row) => (row.match(new RegExp(`name="id" value="(${UUID})"`)) ?? [])[1])
       .filter(Boolean),
   );
   ok(testIds.size === 3, `Silinecek hesaplar yalnızca bu testin açtığı hesaplar (${testIds.size})`);

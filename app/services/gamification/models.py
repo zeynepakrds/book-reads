@@ -84,3 +84,41 @@ class ReadingOutcome:
 
     body: dict[str, Any]
     replayed: bool = False
+
+
+@dataclass(frozen=True)
+class UserSnapshot:
+    """Okuma uçları için bir kullanıcının saklanan oyunlaştırma verisi (kilitsiz okunur)."""
+
+    state: UserGamificationRecord
+    last_effective_date: date | None = None
+    books_completed: int = 0
+    total_pages_read: int = 0
+    quizzes_completed: int = 0
+
+
+@dataclass(frozen=True)
+class LeaderboardRow:
+    """Sıralama sorgusunun ham satırı (seri henüz bugüne göre işlenmemiştir)."""
+
+    user_id: str
+    username: str
+    display_name: str
+    avatar_color: str
+    avatar_icon: str
+    total_xp: int
+    weekly_xp: int
+    state: UserGamificationRecord
+    #: Son okuma günü (``user_daily_progress``); profil "bugün"ü bununla hesaplar.
+    last_effective_date: date | None = None
+
+
+@dataclass(frozen=True)
+class QuizResult:
+    """Bitmiş bir quiz turunun oyunlaştırma sonucu."""
+
+    awarded_xp: int
+    total_xp: int
+    current_level: int
+    leveled_up: bool
+    recorded: bool   # False: bu tur daha önce kaydedilmişti (XP ikinci kez verilmedi)

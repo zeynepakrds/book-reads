@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Flame, Pencil, Sparkles, Target, Trophy } from "lucide-react";
+import { BookOpen, Flame, Library, Pencil, Snowflake, Sparkles, Target, Trophy } from "lucide-react";
 import { BadgeMedal } from "@/components/BadgeMedal";
 import { LogoMark } from "@/components/Logo";
 import { MyAvatar, MyName } from "@/components/MyAvatar";
 import { Reveal } from "@/components/Reveal";
 import { XpBar } from "@/components/XpBar";
 import { btnPrimary, btnSecondary, card, container } from "@/components/ui";
-import { badges } from "@/lib/data/badges";
-import { getCurrentAccount } from "@/lib/server/users";
-import { levelInfo } from "@/lib/utils";
+import { getCurrentUser, getGamification } from "@/lib/server/users";
 
 export const metadata: Metadata = {
   title: "Profilim",
-  description: "Seviyen, rozetlerin ve ilerlemen.",
+  description: "Seviyen, serin, rozetlerin ve ilerlemen.",
 };
 
 function GuestProfile() {
@@ -38,20 +36,24 @@ function GuestProfile() {
   );
 }
 
+/**
+ * Profil: bütün sayılar backend'in oyunlaştırma motorundan gelir
+ * (`GET /api/v1/gamification/me`). Web hiçbir şeyi kendisi hesaplamaz.
+ */
 export default async function ProfilePage() {
-  const account = await getCurrentAccount();
-  if (!account) return <GuestProfile />;
+  const [user, g] = await Promise.all([getCurrentUser(), getGamification()]);
+  if (!user) return <GuestProfile />;
+  if (!g) throw new Error("Oyun durumu yüklenemedi.");
 
-  const { level, into, needed, pct } = levelInfo(account.xp);
-  const owned = new Set(account.badges);
-  const myBadges = badges.map((b) => ({ ...b, earned: owned.has(b.id) }));
-  const earned = myBadges.filter((b) => b.earned).length;
-  const since = new Date(account.createdAt).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  const earned = g.badges.filter((b) => b.earned).length;
+  const since = new Date(user.createdAt).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  const todayPct = Math.min(1, g.today.pagesRead / Math.max(1, g.today.dailyTargetPages));
 
   const stats = [
-    { label: "meydan okuma bitirdin", value: account.quizzesCompleted, Icon: Target, tone: "#ff8a3d" },
-    { label: "XP bu hafta", value: account.weeklyXp, Icon: Trophy, tone: "#d99a0b" },
-    { label: "günlük seri", value: account.streak, Icon: Flame, tone: "#f0476f" },
+    { label: "günlük seri", value: g.streak.current, note: `en uzun: ${g.streak.longest} gün`, Icon: Flame, tone: "#f0476f" },
+    { label: "XP bu hafta", value: g.weeklyXp, note: `toplam ${g.totalXp.toLocaleString("tr-TR")} XP`, Icon: Trophy, tone: "#d99a0b" },
+    { label: "kitap bitirdin", value: g.stats.booksCompleted, note: `${g.stats.totalPagesRead.toLocaleString("tr-TR")} sayfa okundu`, Icon: Library, tone: "#5b4cf0" },
+    { label: "meydan okuma", value: g.stats.quizzesCompleted, note: "tamamlanan tur", Icon: Target, tone: "#ff8a3d" },
   ];
 
   return (
@@ -61,7 +63,7 @@ export default async function ProfilePage() {
           <MyAvatar size={96} className="ring-4 ring-card" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-ink-soft">
-              Seviye {level} okur · @{account.username} · {since}&apos;den beri üye
+              Seviye {g.level.current} okur · @{user.username} · {since}&apos;den beri üye
             </p>
             <h1 className="truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
               <MyName />
@@ -73,55 +75,79 @@ export default async function ProfilePage() {
         </div>
 
         <div className="mt-8 max-w-xl">
-          <XpBar pct={pct} />
+          <XpBar pct={g.level.progressPct / 100} />
           <p className="mt-2 text-sm font-semibold tabular-nums text-ink-soft">
-            Toplam {account.xp.toLocaleString("tr-TR")} XP · sonraki seviyeye {needed - into} XP kaldı
+            Toplam {g.totalXp.toLocaleString("tr-TR")} XP · Seviye {g.level.current + 1} için {g.level.xpToNextLevel.toLocaleString("tr-TR")} XP kaldı
           </p>
         </div>
       </div>
 
-      <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-        {stats.map(({ label, value, Icon, tone }, i) => (
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map(({ label, value, note, Icon, tone }, i) => (
           <Reveal as="li" key={label} delay={i * 0.08}>
-            <div className={`${card} flex items-center gap-4 p-5`}>
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: tone }} aria-hidden>
+            <div className={`${card} flex h-full items-center gap-4 p-5`}>
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ backgroundColor: tone }} aria-hidden>
                 <Icon size={22} />
               </span>
               <p>
                 <span className="block text-3xl font-extrabold tabular-nums">{value.toLocaleString("tr-TR")}</span>
                 <span className="text-sm font-semibold text-ink-soft">{label}</span>
+                <span className="block text-xs text-ink-soft">{note}</span>
               </p>
             </div>
           </Reveal>
         ))}
       </ul>
 
-      {account.quizzesCompleted === 0 && (
-        <div className={`${card} mt-6 flex flex-wrap items-center justify-between gap-4 p-6`}>
-          <p className="font-semibold">İlk meydan okumanı çöz, ilk rozetin hemen gelsin!</p>
-          <Link href="/meydan-okuma" className={btnPrimary}>
-            Bir kitap seç
+      <section className={`${card} mt-6 p-6`} aria-labelledby="bugun">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 id="bugun" className="flex items-center gap-2 text-lg font-extrabold">
+              <BookOpen size={20} aria-hidden /> Bugün
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              {g.today.pagesRead} / {g.today.dailyTargetPages} sayfa ·{" "}
+              {g.streak.todayCounted
+                ? "bugünkü seri sayıldı"
+                : `seri için en az ${g.streak.minPages} sayfa oku`}
+              {g.streak.freezeCredits > 0 && (
+                <>
+                  {" "}· <Snowflake size={13} className="inline align-[-2px]" aria-hidden /> {g.streak.freezeCredits} seri dondurma hakkı
+                </>
+              )}
+            </p>
+          </div>
+          <Link href="/raflarim" className={btnPrimary}>
+            Okuma kaydet
           </Link>
         </div>
-      )}
+        <div className="mt-4 max-w-xl">
+          <XpBar pct={todayPct} />
+        </div>
+      </section>
 
       <section className="mt-16" aria-labelledby="rozetler">
         <h2 id="rozetler" className="text-2xl font-extrabold tracking-tight sm:text-3xl">
           Rozetler
           <span className="ml-3 rounded-full bg-gold/25 px-3 py-1 align-middle text-base font-bold">
-            {earned} / {badges.length}
+            {earned} / {g.badges.length}
           </span>
         </h2>
-        <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {myBadges.map((b, i) => (
+        <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {g.badges.map((b, i) => (
             <Reveal as="li" key={b.id} delay={Math.min(i, 8) * 0.04}>
               <div className={`${card} group flex h-full flex-col items-start gap-3 p-4`}>
                 <span className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
                   <BadgeMedal badge={b} size={64} />
                 </span>
-                <div>
+                <div className="w-full">
                   <p className="font-bold">{b.name}</p>
                   <p className="text-sm leading-5 text-ink-soft">{b.hint}</p>
+                  {!b.earned && (
+                    <p className="mt-2 text-xs font-semibold tabular-nums text-ink-soft">
+                      {b.currentValue.toLocaleString("tr-TR")} / {b.targetValue.toLocaleString("tr-TR")} (%{Math.floor(b.progressPct)})
+                    </p>
+                  )}
                 </div>
               </div>
             </Reveal>

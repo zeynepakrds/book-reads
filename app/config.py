@@ -33,6 +33,8 @@ class Settings:
     database_url: str = DEFAULT_DATABASE_URL
     #: Google Books API anahtarı. Yoksa anahtarsız (ortak, düşük) kota kullanılır.
     google_books_api_key: str | None = None
+    #: Google Books API kökü. Yalnızca testlerde (yerel sahte sunucu) değiştirilir.
+    google_books_base_url: str = "https://www.googleapis.com/books/v1"
     #: Yönetici uçları için geçici servis anahtarı (docs/06 Açık Konu 1 kararına kadar).
     #: Tanımlı değilse yönetici uçları kapalıdır (403).
     admin_token: str | None = None
@@ -53,6 +55,8 @@ class Settings:
         return cls(
             database_url=os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL,
             google_books_api_key=os.environ.get("GOOGLE_BOOKS_API_KEY") or None,
+            google_books_base_url=os.environ.get("GOOGLE_BOOKS_BASE_URL")
+            or "https://www.googleapis.com/books/v1",
             admin_token=os.environ.get("BOOKS_ADMIN_TOKEN") or None,
             cors_origins=tuple(_csv(os.environ.get("CORS_ORIGINS"))),
             google_search_per_minute=_int(os.environ.get("GOOGLE_SEARCH_PER_MINUTE"), 10),

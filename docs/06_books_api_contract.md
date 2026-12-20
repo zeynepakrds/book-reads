@@ -313,6 +313,8 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 ## 7. Mevcut Verinin Taşınması
 
 * Web'deki 8 başlangıç kitabı (`web/lib/data/books.ts`) `source = 'manual'` olarak, slug'ları **değiştirilmeden** ve yeni UUID'lerle kataloğa aktarılır.
+
+  > **Güncelleme (Aralık 2026):** Aktarım yapıldı. Kitaplar `app/db/seed/books.json`'a alındı ve `python -m app.scripts.seed_books` ile yüklenir. Web veriyi backend'den okumaya başlayınca `web/lib/data/books.ts` kaldırıldı; başlangıç verisinin tek kaynağı artık `app/db/seed/*.json` (bkz. `docs/08` Bölüm 4.4).
 * Her kitap için Google Books'ta ISBN ile eşleşen kayıt aranır; bulunursa `google_books_id`, `isbn_13` ve `cover_url` eklenir. Mevcut içerik alanları (özet, ana fikirler vb.) **ezilmez**. `source` değeri `manual` olarak kalır; `source` kitabın kataloğa nasıl eklendiğini gösterir. Eşleştirme `python -m app.scripts.match_google` ile yapılır (bkz. `docs/08` Bölüm 4.3).
 * Eşleştirme sonucu bir raporla ekibe sunulur; belirsiz eşleşmeler elle onaylanır.
 

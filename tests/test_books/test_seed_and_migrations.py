@@ -16,33 +16,12 @@ from app.db.models import Book
 from app.scripts import seed_books
 from tests.test_books.conftest import ROOT, alembic_config
 
-WEB_BOOKS = ROOT / "web" / "lib" / "data" / "books.ts"
-
-
-def _web_field(name: str) -> list[str]:
-    return re.findall(rf'^\s+{name}: "([^"]*)",$', WEB_BOOKS.read_text(encoding="utf-8"), re.M)
-
-
-def _web_int(name: str) -> list[int]:
-    return [int(v) for v in re.findall(rf"^\s+{name}: (-?\d+),$", WEB_BOOKS.read_text(encoding="utf-8"), re.M)]
+# Başlangıç kataloğunun tek kaynağı ``app/db/seed/books.json``'dır. (Eskiden web'in
+# ``lib/data/books.ts`` dosyasından üretiliyordu; web artık veriyi backend'den okuduğu
+# için o dosya kaldırıldı.)
 
 
 # --------------------------------------------------------------------------- web ile uyum
-
-
-@pytest.mark.skipif(not WEB_BOOKS.exists(), reason="web uygulaması yok")
-def test_seed_json_matches_web_seed_books() -> None:
-    """``web/lib/data/books.ts`` değişirse ``app/db/seed/books.json`` yeniden üretilmeli."""
-    seed = seed_books.load_seed()
-    assert [b["slug"] for b in seed] == _web_field("slug")
-    assert [b["title"] for b in seed] == _web_field("title")
-    assert [b["authors"][0] for b in seed] == _web_field("author")
-    assert [b["category"] for b in seed] == _web_field("category")
-    assert [b["cover_color"] for b in seed] == _web_field("color")
-    assert [b["cover_ink"] for b in seed] == _web_field("ink")
-    assert [b["cover_pattern"] for b in seed] == _web_field("pattern")
-    assert [b["published_year"] for b in seed] == _web_int("year")
-    assert [b["page_count"] for b in seed] == _web_int("pages")
 
 
 def test_categories_and_patterns_match_web() -> None:

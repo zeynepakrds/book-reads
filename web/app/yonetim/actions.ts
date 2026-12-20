@@ -5,19 +5,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { categories } from "@/lib/categories";
 import {
-  adminConfigured,
-  audit,
-  createSession,
-  destroyCurrentSession,
-  destroyOtherSessions,
-  getAdminSession,
-  requireAdmin,
-  verifyCredentials,
-} from "@/lib/server/auth";
-import { mutate, newId } from "@/lib/server/db";
-import { check, consume, record, reset } from "@/lib/server/rate-limit";
+  createBook,
+  deleteBook,
+  deleteComment,
+  deleteMember,
+  deleteQuestion,
+  importGoogleBook,
+  revokeMemberSessions,
+  saveQuestion,
+  updateBook,
+} from "@/lib/server/admin";
+import { createSession, destroyCurrentSession, destroyOtherSessions, requireAdmin } from "@/lib/server/auth";
+import { check, record, reset } from "@/lib/server/rate-limit";
 import { clientIp } from "@/lib/server/request";
-import { cleanText, Form, ID_RE, SLUG_RE } from "@/lib/server/validate";
+import { cleanText, Form, mapFields, SLUG_RE, UUID_RE } from "@/lib/server/validate";
 import type { Book, CoverPattern } from "@/lib/types";
 import { slugify } from "@/lib/utils";
 
@@ -30,6 +31,9 @@ import { slugify } from "@/lib/utils";
  * sayfasına yönlendirir. Next.js ayrıca sunucu eylemlerinde istek kaynağını
  * (Origin) kontrol eder: başka bir siteden gelen sahte form gönderimleri
  * (CSRF) reddedilir. Oturum çerezi de SameSite=Strict'tir.
+ *
+ * Veri backend'e yazılır; backend her isteği yönetici oturumuyla yeniden
+ * doğrular. Yönetici, `users.role = admin` olan bir üyedir.
  */
 
 export type FormState = {
@@ -54,14 +58,13 @@ function snapshot(fd: FormData) {
 export type LoginState = { error?: string; username?: string };
 
 export async function loginAction(_prev: LoginState, fd: FormData): Promise<LoginState> {
-  if (!adminConfigured()) return { error: "Yönetici hesabı henüz kurulmamış." };
-
   const rawUser = fd.get("kullanici");
   const rawPass = fd.get("sifre");
-  const username = cleanText(typeof rawUser === "string" ? rawUser : "").slice(0, 64);
+  const username = cleanText(typeof rawUser === "string" ? rawUser : "").slice(0, 254);
   const password = typeof rawPass === "string" ? rawPass.slice(0, 256) : "";
 
   // Üç ayrı sınır: aynı IP'den, aynı kullanıcı adına ve toplamda yapılan hatalı denemeler.
+  // Backend de kendi sınırlarını ayrıca uygular.
   const ip = await clientIp();
   const limits = [
     { key: `giris:ip:${ip}`, max: 5 },
@@ -70,43 +73,36 @@ export async function loginAction(_prev: LoginState, fd: FormData): Promise<Logi
   ];
   const blocked = limits.map((l) => check(l.key, l.max, LOGIN_WINDOW)).find((r) => r.limited);
   if (blocked) {
-    if (!consume(`giris:engel-kaydi:${ip}`, 1, LOGIN_WINDOW).limited) {
-      await audit("giris-engellendi", `Deneme sınırı aşıldı (kullanıcı adı: ${username.slice(0, 40) || "boş"})`);
-    }
     const minutes = Math.ceil(blocked.retryAfterMs / 60_000);
     return { error: `Çok fazla hatalı deneme yapıldı. ${minutes} dakika sonra tekrar dene.`, username };
   }
 
   if (!username || !password) return { error: "Kullanıcı adı ve şifre gerekli.", username };
 
-  const ok = await verifyCredentials(username, password);
-  if (!ok) {
+  const result = await createSession(username, password);
+  if (!result.ok) {
+    if (result.status === 429) return { error: "Çok fazla hatalı deneme yapıldı. Biraz sonra tekrar dene.", username };
+    if (result.status >= 500) return { error: result.message, username };
     for (const l of limits) record(l.key);
-    await audit("giris-basarisiz", `Hatalı giriş (kullanıcı adı: ${username.slice(0, 40)})`);
     // Rastgele kısa bekleme: otomatik deneme araçlarını yavaşlatır.
     await sleep(350 + randomInt(400));
-    // Hangi alanın yanlış olduğu bilerek söylenmez.
+    // Hangi alanın yanlış olduğu (ya da hesabın yönetici olmadığı) bilerek söylenmez.
     return { error: "Kullanıcı adı veya şifre hatalı.", username };
   }
 
   reset(limits[0].key);
   reset(limits[1].key);
-  await createSession(process.env.ADMIN_USERNAME!);
-  await audit("giris-basarili", `Giriş yapıldı: ${username.slice(0, 40)}`);
   redirect("/yonetim");
 }
 
 export async function logoutAction() {
-  const session = await getAdminSession();
   await destroyCurrentSession();
-  if (session) await audit("cikis", `Çıkış yapıldı: ${session.username}`);
   redirect("/yonetim/giris?durum=cikis");
 }
 
 export async function revokeOtherSessionsAction() {
-  const session = await requireAdmin();
-  const count = await destroyOtherSessions(session.idHash);
-  await audit("oturum-kapatildi", `${count} oturum kapatıldı`);
+  await requireAdmin();
+  await destroyOtherSessions();
   redirect("/yonetim/guvenlik?durum=oturumlar-kapatildi");
 }
 
@@ -150,10 +146,10 @@ export async function saveBookAction(_prev: FormState, fd: FormData): Promise<Fo
     f.errors.idea1 = "En az bir ana fikir ekle.";
   }
 
-  let slug: string;
+  let slug = "";
+  const id = f.raw("id");
   if (editing) {
-    slug = f.raw("originalSlug");
-    if (!SLUG_RE.test(slug)) return { error: "Düzenlenen kitap bulunamadı." };
+    if (!UUID_RE.test(id)) return { error: "Düzenlenen kitap bulunamadı." };
   } else {
     slug = (f.raw("slug").trim() || slugify(title)).toLowerCase();
     if (!SLUG_RE.test(slug) || slug.length > 60) {
@@ -165,50 +161,61 @@ export async function saveBookAction(_prev: FormState, fd: FormData): Promise<Fo
     return { error: "Formda düzeltilmesi gereken alanlar var.", fieldErrors: f.errors, values: snapshot(fd) };
   }
 
-  const book: Book = {
-    slug, title, author, year, category, pages, readMinutes, difficulty,
-    color, ink, pattern, tagline, summary, ideas,
-  };
+  const input = { title, author, year, category, pages, readMinutes, difficulty, color, ink, pattern, tagline, summary, ideas };
+  const res = editing ? await updateBook(id, input) : await createBook({ ...input, slug });
 
-  const outcome = await mutate((d) => {
-    const index = d.books.findIndex((b) => b.slug === slug);
-    if (editing) {
-      if (index === -1) return "yok";
-      d.books[index] = book;
-    } else {
-      if (index !== -1) return "var";
-      d.books.push(book);
+  if (!res.ok) {
+    if (res.status === 404) return { error: "Bu kitap artık yok; silinmiş olabilir." };
+    if (res.code === "slug_taken") {
+      return { error: res.message, fieldErrors: { slug: "Başka bir adres seç." }, values: snapshot(fd) };
     }
-    return "ok";
-  });
-
-  if (outcome === "yok") return { error: "Bu kitap artık yok; silinmiş olabilir." };
-  if (outcome === "var") {
-    return { error: "Bu adres zaten kullanılıyor.", fieldErrors: { slug: "Başka bir adres seç." }, values: snapshot(fd) };
+    const fe = mapFields(res.fields, BOOK_FIELDS);
+    return { error: res.message, fieldErrors: fe, values: snapshot(fd) };
   }
 
-  await audit("icerik", `Kitap ${editing ? "güncellendi" : "eklendi"}: ${title}`);
   revalidatePath("/", "layout");
   redirect(`/yonetim/kitaplar?durum=${editing ? "guncellendi" : "eklendi"}`);
 }
 
+/** Backend alan adı → formdaki alan adı. */
+const BOOK_FIELDS: Record<string, string> = {
+  authors: "author",
+  published_year: "year",
+  page_count: "pages",
+  read_minutes: "readMinutes",
+  cover_color: "color",
+  cover_ink: "ink",
+  cover_pattern: "pattern",
+  ideas: "idea1",
+};
+
 export async function deleteBookAction(fd: FormData) {
   await requireAdmin();
-  const slug = fd.get("slug");
-  if (typeof slug !== "string" || !SLUG_RE.test(slug)) redirect("/yonetim/kitaplar");
+  const id = fd.get("id");
+  if (typeof id !== "string" || !UUID_RE.test(id)) redirect("/yonetim/kitaplar");
 
-  const title = await mutate((d) => {
-    const book = d.books.find((b) => b.slug === slug);
-    if (!book) return null;
-    d.books = d.books.filter((b) => b.slug !== slug);
-    d.questions = d.questions.filter((q) => q.bookSlug !== slug);
-    d.comments = d.comments.filter((c) => c.bookSlug !== slug);
-    return book.title;
-  });
-
-  if (title) await audit("icerik", `Kitap silindi (soruları ve yorumlarıyla): ${title}`);
+  const res = await deleteBook(id);
   revalidatePath("/", "layout");
+  // Okuma kaydı ya da rafta kaydı olan kitap silinmez (üyelerin XP geçmişi).
+  if (!res.ok && res.status === 409) redirect("/yonetim/kitaplar?durum=kullanimda");
   redirect("/yonetim/kitaplar?durum=silindi");
+}
+
+/** Google Books araması sonucundan kataloğa aktarır. */
+export async function importGoogleBookAction(fd: FormData) {
+  await requireAdmin();
+  const googleId = fd.get("googleId");
+  const category = fd.get("category");
+  if (typeof googleId !== "string" || !/^[A-Za-z0-9_-]{1,32}$/.test(googleId)) redirect("/yonetim/kitaplar/google");
+  const cat = typeof category === "string" && (CATEGORY_SLUGS as string[]).includes(category) ? category : undefined;
+
+  const res = await importGoogleBook(googleId, cat);
+  if (!res.ok) {
+    const durum = res.status === 409 ? "zaten-var" : res.status === 429 ? "sinir" : "aktarilamadi";
+    redirect(`/yonetim/kitaplar/google?durum=${durum}`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/yonetim/kitaplar/${res.data.slug}?durum=aktarildi`);
 }
 
 /* --------------------------------- Sorular --------------------------------- */
@@ -232,30 +239,23 @@ export async function saveQuestionAction(_prev: FormState, fd: FormData): Promis
     seen.add(key);
   });
 
-  const id = editing ? f.raw("id") : `${bookSlug.slice(0, 60)}-${newId("s").slice(2)}`;
-  if (!ID_RE.test(id)) return { error: "Geçersiz soru." };
+  const id = editing ? f.raw("id") : null;
+  if (id !== null && !UUID_RE.test(id)) return { error: "Geçersiz soru." };
 
   if (!f.ok) {
     return { error: "Formda düzeltilmesi gereken alanlar var.", fieldErrors: f.errors, values: snapshot(fd) };
   }
 
-  const outcome = await mutate((d) => {
-    if (!d.books.some((b) => b.slug === bookSlug)) return "kitap-yok";
-    const question = { id, bookSlug, text, options, correct, explanation };
-    const index = d.questions.findIndex((q) => q.id === id);
-    if (editing) {
-      if (index === -1) return "yok";
-      d.questions[index] = question;
-    } else {
-      d.questions.push(question);
+  const res = await saveQuestion(id, { bookSlug, text, options, correct, explanation });
+  if (!res.ok) {
+    if (res.code === "book_not_found") {
+      return { error: "Seçilen kitap bulunamadı.", fieldErrors: { bookSlug: "Bir kitap seç." }, values: snapshot(fd) };
     }
-    return "ok";
-  });
+    if (res.status === 404) return { error: "Bu soru artık yok; silinmiş olabilir." };
+    const fe = mapFields(res.fields, { book_slug: "bookSlug", correct_index: "correct", "0": "o0", "1": "o1", "2": "o2", "3": "o3" });
+    return { error: res.message, fieldErrors: fe, values: snapshot(fd) };
+  }
 
-  if (outcome === "kitap-yok") return { error: "Seçilen kitap bulunamadı.", fieldErrors: { bookSlug: "Bir kitap seç." }, values: snapshot(fd) };
-  if (outcome === "yok") return { error: "Bu soru artık yok; silinmiş olabilir." };
-
-  await audit("icerik", `Soru ${editing ? "güncellendi" : "eklendi"}: ${text.slice(0, 60)}`);
   revalidatePath("/", "layout");
   redirect(`/yonetim/sorular?kitap=${bookSlug}&durum=${editing ? "guncellendi" : "eklendi"}`);
 }
@@ -263,18 +263,13 @@ export async function saveQuestionAction(_prev: FormState, fd: FormData): Promis
 export async function deleteQuestionAction(fd: FormData) {
   await requireAdmin();
   const id = fd.get("id");
-  if (typeof id !== "string" || !ID_RE.test(id)) redirect("/yonetim/sorular");
+  const filter = fd.get("kitap");
+  if (typeof id !== "string" || !UUID_RE.test(id)) redirect("/yonetim/sorular");
 
-  const removed = await mutate((d) => {
-    const q = d.questions.find((x) => x.id === id);
-    if (!q) return null;
-    d.questions = d.questions.filter((x) => x.id !== id);
-    return q;
-  });
-
-  if (removed) await audit("icerik", `Soru silindi: ${removed.text.slice(0, 60)}`);
+  await deleteQuestion(id);
   revalidatePath("/", "layout");
-  redirect(`/yonetim/sorular?${removed ? `kitap=${removed.bookSlug}&` : ""}durum=silindi`);
+  const keep = typeof filter === "string" && SLUG_RE.test(filter) ? `kitap=${filter}&` : "";
+  redirect(`/yonetim/sorular?${keep}durum=silindi`);
 }
 
 /* --------------------------------- Yorumlar --------------------------------- */
@@ -283,16 +278,9 @@ export async function deleteCommentAction(fd: FormData) {
   await requireAdmin();
   const id = fd.get("id");
   const filter = fd.get("kitap");
-  if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) redirect("/yonetim/yorumlar");
+  if (typeof id !== "string" || !UUID_RE.test(id)) redirect("/yonetim/yorumlar");
 
-  const removed = await mutate((d) => {
-    const c = d.comments.find((x) => x.id === id);
-    if (!c) return null;
-    d.comments = d.comments.filter((x) => x.id !== id);
-    return c;
-  });
-
-  if (removed) await audit("icerik", `Yorum silindi (${removed.author}): ${removed.text.slice(0, 50)}`);
+  await deleteComment(id);
   revalidatePath("/", "layout");
   const keep = typeof filter === "string" && SLUG_RE.test(filter) ? `kitap=${filter}&` : "";
   redirect(`/yonetim/yorumlar?${keep}durum=silindi`);
@@ -300,40 +288,21 @@ export async function deleteCommentAction(fd: FormData) {
 
 /* --------------------------------- Üyeler --------------------------------- */
 
-const USER_ID_RE = /^u-[0-9a-f]{12}$/;
-
 export async function revokeUserSessionsAction(fd: FormData) {
   await requireAdmin();
   const id = fd.get("id");
-  if (typeof id !== "string" || !USER_ID_RE.test(id)) redirect("/yonetim/uyeler");
-
-  const name = await mutate((d) => {
-    const u = d.users.find((x) => x.id === id);
-    if (!u) return null;
-    d.userSessions = d.userSessions.filter((s) => s.userId !== id);
-    return u.username;
-  });
-  if (name) await audit("oturum-kapatildi", `Üyenin tüm oturumları kapatıldı: @${name}`);
+  if (typeof id !== "string" || !UUID_RE.test(id)) redirect("/yonetim/uyeler");
+  await revokeMemberSessions(id);
   redirect("/yonetim/uyeler?durum=oturumlar-kapatildi");
 }
 
 export async function deleteUserAction(fd: FormData) {
   await requireAdmin();
   const id = fd.get("id");
-  if (typeof id !== "string" || !USER_ID_RE.test(id)) redirect("/yonetim/uyeler");
-
-  const name = await mutate((d) => {
-    const u = d.users.find((x) => x.id === id);
-    if (!u) return null;
-    d.users = d.users.filter((x) => x.id !== id);
-    d.userSessions = d.userSessions.filter((s) => s.userId !== id);
-    d.quizAttempts = d.quizAttempts.filter((a) => a.userId !== id);
-    d.comments = d.comments.filter((c) => c.userId !== id);
-    d.friendships = d.friendships.filter((f) => f.userLowId !== id && f.userHighId !== id);
-    d.activity = d.activity.filter((x) => x.userId !== id);
-    return u.username;
-  });
-  if (name) await audit("icerik", `Üye silindi (yorumlarıyla birlikte): @${name}`);
+  if (typeof id !== "string" || !UUID_RE.test(id)) redirect("/yonetim/uyeler");
+  const res = await deleteMember(id);
   revalidatePath("/", "layout");
+  // Kendini ya da başka bir yöneticiyi silmek backend'de engellidir (409).
+  if (!res.ok && res.status === 409) redirect("/yonetim/uyeler?durum=silinemez");
   redirect("/yonetim/uyeler?durum=silindi");
 }
