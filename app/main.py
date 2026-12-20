@@ -21,6 +21,7 @@ from app.api.errors import install_error_handlers
 from app.api.friends import router as friends_router
 from app.api.gamification import build_service, reading_logs_router
 from app.api.reading_shelves import router as reading_shelves_router
+from app.api.reading_logs import router as reading_logs_get_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
 from app.core.friends.rules import REQUEST_WINDOW, REQUESTS_PER_HOUR
@@ -91,6 +92,7 @@ def create_app(
     app.include_router(admin_router)
     app.include_router(friends_router)
     app.include_router(reading_logs_router())
+    app.include_router(reading_logs_get_router)
     app.include_router(reading_shelves_router)
 
     @app.get("/health", tags=["system"], summary="Sağlık kontrolü")

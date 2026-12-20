@@ -88,6 +88,8 @@ def test_users_only_see_their_own_shelves(
         "published_year",
         "category",
         "page_count",
+        "pages_read",
+        "progress_pct",
         "cover_url",
         "cover_color",
         "cover_ink",
@@ -101,6 +103,8 @@ def test_users_only_see_their_own_shelves(
 
     assert set(item) == expected_fields
     assert item["title"] == book.title
+    assert item["pages_read"] == 0
+    assert item["progress_pct"] == 0.0
     assert item["status"] == "reading"
     assert item["started_at"] is None
     assert item["finished_at"] is None

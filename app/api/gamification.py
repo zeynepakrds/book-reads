@@ -28,12 +28,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import Engine
 
 from app.api.deps import current_member
+from app.api.reading_shelf_sync import ShelfSyncRepository
 from app.api.v1.router import create_router
 from app.core.rate_limit import SlidingWindowLimiter
 from app.db.users import User, UserSession
 from app.services.books import CatalogError
 from app.services.gamification import GamificationService
-from app.services.gamification.sql_repository import SqlGamificationRepository
 
 _DASHED = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -110,8 +110,7 @@ def build_service(engine: Engine) -> GamificationService:
         raise ValueError(
             f"Oyunlaştırma deposu bu veritabanını desteklemiyor: {dialect}"
         )
-    return GamificationService(SqlGamificationRepository(connect, dialect=dialect))
-
+    return GamificationService(ShelfSyncRepository(connect, dialect=dialect))
 
 def gamification_service(request: Request) -> GamificationService:
     return request.app.state.gamification_service
