@@ -233,6 +233,7 @@ Setup: see [Getting Started](#getting-started). Settings come from environment v
 | [docs/11](docs/11_reading_shelves.md) | Reading shelves API |
 | [docs/13](docs/13_friends_api.md) | Friends API contract: data model, rules and endpoints |
 | [docs/14](docs/14_friends_ai_log.md) | How AI tools were used in the friends module |
+| [docs/15](docs/15_quiz_comments_gamification_api.md) | Quiz, comments, admin panel, friends activity and gamification read API contract |
 | [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) | AI-assisted development log |
 
 ## Gamification Engine

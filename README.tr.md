@@ -233,6 +233,7 @@ Kurulum: bkz. [Kurulum](#kurulum). Ayarlar ortam değişkenlerinden okunur; bkz.
 | [docs/11](docs/11_reading_shelves.md) | Okuma rafları API'si |
 | [docs/13](docs/13_friends_api.md) | Arkadaşlık API sözleşmesi: veri modeli, kurallar ve uçlar |
 | [docs/14](docs/14_friends_ai_log.md) | Arkadaşlık modülünde yapay zeka kullanımı |
+| [docs/15](docs/15_quiz_comments_gamification_api.md) | Quiz, yorum, yönetim paneli, arkadaş akışı ve oyunlaştırma okuma API sözleşmesi |
 | [docs/AI_DEVELOPMENT_LOG.md](docs/AI_DEVELOPMENT_LOG.md) | Yapay zekâ destekli geliştirme günlüğü |
 
 ## Oyunlaştırma Motoru (Gamification)
