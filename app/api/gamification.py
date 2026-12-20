@@ -22,17 +22,22 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import Engine
 
-from app.api.deps import current_member
+from app.api.deps import current_member, optional_member
 from app.api.v1.router import create_router
 from app.core.rate_limit import SlidingWindowLimiter
 from app.db.users import User, UserSession
 from app.services.books import CatalogError
-from app.services.gamification import GamificationService
+from app.services.gamification import GamificationService, UserNotFoundError
+from app.services.gamification.read_service import (
+    MAX_PAGE_SIZE,
+    GamificationReadService,
+)
+from app.services.gamification.sql_reader import SqlGamificationReader
 from app.services.gamification.sql_repository import SqlGamificationRepository
 
 _DASHED = re.compile(
@@ -95,8 +100,7 @@ class _SqliteUuidConnection:
         self._connection.close()
 
 
-def build_service(engine: Engine) -> GamificationService:
-    """Uygulamanın motoruna bağlı oyunlaştırma servisini kurar."""
+def _connector(engine: Engine) -> Callable[[], Any]:
     dialect = engine.dialect.name
     connect: Callable[[], Any]
     if dialect == "postgresql":
@@ -110,11 +114,29 @@ def build_service(engine: Engine) -> GamificationService:
         raise ValueError(
             f"Oyunlaştırma deposu bu veritabanını desteklemiyor: {dialect}"
         )
-    return GamificationService(SqlGamificationRepository(connect, dialect=dialect))
+    return connect
+
+
+def build_service(engine: Engine) -> GamificationService:
+    """Uygulamanın motoruna bağlı oyunlaştırma servisini kurar."""
+    return GamificationService(
+        SqlGamificationRepository(_connector(engine), dialect=engine.dialect.name)
+    )
+
+
+def build_read_service(engine: Engine) -> GamificationReadService:
+    """Profil ve sıralama uçlarının kullandığı okuma servisini kurar."""
+    return GamificationReadService(
+        SqlGamificationReader(_connector(engine), dialect=engine.dialect.name)
+    )
 
 
 def gamification_service(request: Request) -> GamificationService:
     return request.app.state.gamification_service
+
+
+def read_service(request: Request) -> GamificationReadService:
+    return request.app.state.gamification_read_service
 
 
 def reading_log_user_id(
@@ -137,3 +159,32 @@ def reading_log_user_id(
 
 def reading_logs_router() -> APIRouter:
     return create_router(gamification_service, reading_log_user_id)
+
+
+#: ``GET /api/v1/gamification/me`` ve ``GET /api/v1/leaderboard``.
+router = APIRouter(prefix="/api/v1", tags=["gamification"])
+
+MemberDep = Annotated[tuple[User, UserSession], Depends(current_member)]
+ReadServiceDep = Annotated[GamificationReadService, Depends(read_service)]
+
+
+@router.get("/gamification/me", summary="XP, seviye, seri, freeze, haftalık XP ve rozetlerim")
+def my_gamification(member: MemberDep, service: ReadServiceDep) -> dict[str, Any]:
+    try:
+        return service.profile(str(member[0].id))
+    except UserNotFoundError as exc:  # pragma: no cover - oturum varsa üye de vardır
+        raise CatalogError(404, "user_not_found", exc.message) from exc
+
+
+@router.get("/leaderboard", summary="Sıralama (haftalık ya da tüm zamanlar)")
+def leaderboard(
+    service: ReadServiceDep,
+    viewer: Annotated[tuple[User, UserSession] | None, Depends(optional_member)],
+    period: Annotated[Literal["weekly", "all"], Query()] = "weekly",
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
+) -> dict[str, Any]:
+    """Herkese açıktır. Üye oturumuyla çağrılırsa, üyeyi engellediği ya da üyenin engellediği
+    okurlar listede görünmez (``docs/13_friends_api.md``) ve üyenin satırı ``is_me`` ile işaretlenir."""
+    viewer_id = str(viewer[0].id) if viewer else None
+    return service.leaderboard(period, page, size, viewer_id)

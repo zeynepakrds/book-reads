@@ -7,14 +7,16 @@ Servis katmanı veritabanını yalnızca bu arayüz üzerinden tanır. Adaptörl
 """
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 from .models import (
     BookRecord,
     DailyProgressRecord,
+    LeaderboardRow,
     ReadingEvent,
     UserGamificationRecord,
+    UserSnapshot,
 )
 
 
@@ -57,6 +59,11 @@ class GamificationTransaction(Protocol):
     def save_user_state(self, record: UserGamificationRecord) -> None:
         """Kullanıcının XP, seviye ve streak alanlarını günceller."""
 
+    def insert_quiz_completion(
+        self, user_id: str, quiz_id: str, correct_answers: int, total_questions: int, awarded_xp: int,
+    ) -> bool:
+        """Quiz turu kaydı ekler; satır gerçekten eklendiyse True (aynı tur daha önce varsa False)."""
+
 
 class GamificationRepository(Protocol):
     """Atomik işlem başlatan depo. `with repo.transaction() as tx:` bloğu başarıyla biterse
@@ -64,3 +71,22 @@ class GamificationRepository(Protocol):
 
     def transaction(self) -> AbstractContextManager[GamificationTransaction]:
         """Yeni bir atomik işlem başlatır."""
+
+
+class GamificationReader(Protocol):
+    """Okuma uçlarının (profil, sıralama) kullandığı kilitsiz sorgular."""
+
+    def user_snapshot(self, user_id: str) -> UserSnapshot | None:
+        """Kullanıcının saklanan verisi; kullanıcı yoksa None."""
+
+    def pages_on(self, user_id: str, day: date) -> int:
+        """Kullanıcının o etkin günde okuduğu toplam sayfa."""
+
+    def weekly_xp(self, user_id: str, week_start: date, week_start_utc: datetime) -> int:
+        """Haftanın başından bu yana kazanılan XP (okuma olayları + quiz turları)."""
+
+    def leaderboard(
+        self, *, period: str, week_start: date, week_start_utc: datetime,
+        viewer_id: str | None, limit: int, offset: int,
+    ) -> tuple[list[LeaderboardRow], int]:
+        """Sıralanmış satırlar ve toplam satır sayısı. Görenle arasında engel olanlar listelenmez."""

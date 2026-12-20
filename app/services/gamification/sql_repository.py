@@ -239,3 +239,13 @@ class _SqlTransaction:
                 self._run(
                     "INSERT INTO streak_events (user_id, event_date, event_type) VALUES (?, ?, ?) "
                     "ON CONFLICT (user_id, event_date) DO NOTHING", (user_id, _iso(day), kind))
+
+    # ─── quiz ─────────────────────────────────────────────────────
+    def insert_quiz_completion(
+        self, user_id: str, quiz_id: str, correct_answers: int, total_questions: int, awarded_xp: int,
+    ) -> bool:
+        cursor = self._run(
+            "INSERT INTO user_completed_quizzes (user_id, quiz_id, correct_answers, total_questions, awarded_xp) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, quiz_id) DO NOTHING",
+            (user_id, quiz_id, correct_answers, total_questions, awarded_xp))
+        return cursor.rowcount == 1

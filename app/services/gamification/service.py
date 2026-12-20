@@ -33,6 +33,7 @@ from app.core.gamification.streak_engine import (
 )
 from app.core.gamification.xp_engine import (
     calculate_book_completion_xp,
+    calculate_quiz_xp,
     calculate_reading_xp,
 )
 
@@ -46,6 +47,7 @@ from .errors import (
 from .models import (
     BookRecord,
     DailyProgressRecord,
+    QuizResult,
     ReadingEvent,
     ReadingLogCommand,
     ReadingOutcome,
@@ -188,6 +190,36 @@ class GamificationService:
                 reading_log_id=command.reading_log_id,
             ))
             return ReadingOutcome(body=body, replayed=False)
+
+    def record_quiz(self, user_id: str, quiz_id: str, correct_answers: int, total_questions: int) -> QuizResult:
+        """
+        Bitmiş bir quiz turunun XP'sini (`calculate_quiz_xp`, doğru cevap başına sabit XP) okuma
+        kayıtlarıyla aynı XP/seviye satırına, tek atomik işlemde yazar. Seriyi etkilemez: seri yalnızca
+        okumayla ilerler. Aynı tur ikinci kez gelirse XP verilmez (`recorded=False`).
+
+        Raises:
+            InvalidRequestError: Kimlikler UUID değilse veya soru sayıları geçersizse.
+            UserNotFoundError: Kullanıcı yoksa.
+        """
+        user_id = canonical_uuid(user_id, "user_id")
+        quiz_id = canonical_uuid(quiz_id, "quiz_id")
+        if total_questions <= 0:
+            raise InvalidRequestError("Quiz en az bir soru içermelidir.", "total_questions")
+        try:
+            awarded = calculate_quiz_xp(correct_answers, total_questions)
+        except ValueError as exc:
+            raise InvalidRequestError(str(exc), "correct_answers") from exc
+        with self._repository.transaction() as tx:
+            user = tx.lock_user_state(user_id)
+            inserted = tx.insert_quiz_completion(user_id, quiz_id, correct_answers, total_questions, awarded)
+            if not inserted:
+                return QuizResult(0, user.total_xp, user.current_level, False, recorded=False)
+            new_total = user.total_xp + awarded
+            level = calculate_level(new_total)
+            tx.save_user_state(replace(
+                user, total_xp=new_total, current_level=level.level,
+                xp_to_next_level=level.xp_to_next_level, level_progress_pct=level.progress_pct))
+            return QuizResult(awarded, new_total, level.level, did_level_up(user.total_xp, new_total), recorded=True)
 
     # ─── yardımcı adımlar ─────────────────────────────────────────
     @staticmethod

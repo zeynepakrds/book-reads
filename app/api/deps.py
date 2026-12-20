@@ -90,6 +90,13 @@ def current_member(
     return found
 
 
+def optional_member(
+    session: Annotated[Session, Depends(get_session)], credentials: BearerDep
+) -> tuple[User, UserSession] | None:
+    """Üye oturumu varsa döner; yoksa (ya da geçersizse) ``None``. Herkese açık uçlar için."""
+    return auth_svc.resolve(session, _bearer_token(credentials), kind="member")
+
+
 def current_admin_session(
     session: Annotated[Session, Depends(get_session)], credentials: BearerDep
 ) -> tuple[User, UserSession]:
