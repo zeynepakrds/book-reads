@@ -523,3 +523,66 @@ def test_repeated_reading_request_does_not_duplicate_xp_or_shelf(
     ).scalar_one()
 
     assert xp == first.json()["gamification_state"]["total_xp"]
+
+def test_shelf_sync_failure_rolls_back_reading_and_xp(
+    client: TestClient, seeded, monkeypatch
+):
+    from uuid import uuid4
+
+    import pytest
+    from sqlalchemy import select, text
+
+    from app.db.models import Book
+    from app.services.gamification.sql_repository import _SqlTransaction
+
+    user = register(client, username="rollbackreader")
+    headers = {
+        **bearer(user["session"]["token"]),
+        "Idempotency-Key": str(uuid4()),
+    }
+
+    book = seeded.scalar(select(Book))
+    assert book is not None
+
+    # İşlem öncesindeki veritabanı durumunu kaydet.
+    tables = (
+        "gamification_reading_events",
+        "user_gamification",
+        "user_daily_progress",
+        "user_books",
+    )
+
+    def count_rows(table):
+        return seeded.execute(
+            text(f"SELECT COUNT(*) FROM {table}")
+        ).scalar_one()
+
+    before = {table: count_rows(table) for table in tables}
+
+    original_run = _SqlTransaction._run
+
+    def fail_shelf_insert(self, sql, params=()):
+        if "INSERT INTO user_books" in sql:
+            raise RuntimeError("Simule edilen raf veritabani hatasi")
+        return original_run(self, sql, params)
+
+    monkeypatch.setattr(_SqlTransaction, "_run", fail_shelf_insert)
+
+    # Raf güncellemesi başarısız olduğunda istek hata vermeli.
+    with pytest.raises(
+        RuntimeError,
+        match="Simule edilen raf veritabani hatasi",
+    ):
+        client.post(
+            "/api/v1/reading-logs",
+            headers=headers,
+            json={
+                "book_id": str(book.id),
+                "pages_read": 25,
+            },
+        )
+
+    # Hata sonrasında veritabanı eski durumunda kalmalı.
+    after = {table: count_rows(table) for table in tables}
+
+    assert after == before
