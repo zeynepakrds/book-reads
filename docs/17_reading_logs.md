@@ -97,6 +97,8 @@ Okuma kaydı, XP hesaplamaları ve raf güncellemesi aynı veritabanı transacti
 
 Tekrarlanan idempotent isteklerde yeni okuma kaydı veya raf güncellemesi oluşturulmaz.
 
+Tamamlanmış (read) bir kitaba yeniden okuma kaydı gönderildiğinde mevcut gamification servisi BookAlreadyCompletedError nedeniyle HTTP 409 Conflict döndürür. Bu durumda yeni okuma kaydı oluşturulmaz ve raf durumu değişmez.
+
 ## 6. Kayıtların Değiştirilememesi
 
 Okuma kayıtları XP, level ve streak hesaplamalarını etkilediği için kullanıcı tarafından güncellenemez veya silinemez.
