@@ -12,8 +12,18 @@ from app.api.deps import current_member, get_session
 from app.api.errors import CatalogError
 from app.api.reading_shelves_schemas import ReadingShelfUpdate
 from app.db.models import Book
+from app.db.reading_logs import ReadingLog
 from app.db.reading_shelves import UserBook
 from app.db.users import User, UserSession
+
+
+def calculate_progress(pages_read: int, page_count: int | None) -> float | None:
+    """Okunan sayfalardan kitap ilerleme yüzdesini hesaplar."""
+    if page_count is None or page_count <= 0:
+        return None
+
+    return round(min(100.0, pages_read / page_count * 100), 2)
+
 
 router = APIRouter(
     prefix="/api/v1/users/me/books",
@@ -51,6 +61,29 @@ def list_my_books(
 
     rows = session.execute(stmt).all()
 
+    book_ids = [book.id for shelf, book in rows]
+
+    pages_by_book = {}
+
+    if book_ids:
+        progress_stmt = (
+            select(
+                ReadingLog.book_id,
+                func.sum(ReadingLog.pages_read),
+            )
+            .where(
+                ReadingLog.user_id == user.id,
+                ReadingLog.book_id.in_(book_ids),
+            )
+            .group_by(ReadingLog.book_id)
+        )
+
+        pages_by_book = {
+            book_id: total_pages
+            for book_id, total_pages in session.execute(progress_stmt)
+        }
+
+
 
     items = [
         {
@@ -67,6 +100,11 @@ def list_my_books(
             "cover_pattern": book.cover_pattern,
             "tagline": book.tagline,
             "status": shelf.status,
+            "pages_read": pages_by_book.get(book.id, 0),
+            "progress_pct": calculate_progress(
+                pages_by_book.get(book.id, 0),
+                book.page_count,
+            ),
             "started_at": shelf.started_at,
             "finished_at": shelf.finished_at,
             "updated_at": shelf.updated_at,

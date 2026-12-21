@@ -28,6 +28,7 @@ from app.api.errors import install_error_handlers
 from app.api.friends import router as friends_router
 from app.api.gamification import build_read_service, build_service, reading_logs_router
 from app.api.gamification import router as gamification_router
+from app.api.reading_logs import router as reading_logs_get_router
 from app.api.reading_shelves import router as reading_shelves_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
@@ -107,6 +108,7 @@ def create_app(
     app.include_router(admin_router)
     app.include_router(friends_router)
     app.include_router(reading_logs_router())
+    app.include_router(reading_logs_get_router)
     app.include_router(gamification_router)
     app.include_router(quiz_router)
     app.include_router(comments_router)

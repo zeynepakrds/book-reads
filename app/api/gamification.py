@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import Engine
 
 from app.api.deps import current_member, optional_member
+from app.api.reading_shelf_sync import ShelfSyncRepository
 from app.api.v1.router import create_router
 from app.core.rate_limit import SlidingWindowLimiter
 from app.db.users import User, UserSession
@@ -38,7 +39,6 @@ from app.services.gamification.read_service import (
     GamificationReadService,
 )
 from app.services.gamification.sql_reader import SqlGamificationReader
-from app.services.gamification.sql_repository import SqlGamificationRepository
 
 _DASHED = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -114,13 +114,14 @@ def _connector(engine: Engine) -> Callable[[], Any]:
         raise ValueError(
             f"Oyunlaştırma deposu bu veritabanını desteklemiyor: {dialect}"
         )
+
     return connect
 
 
 def build_service(engine: Engine) -> GamificationService:
     """Uygulamanın motoruna bağlı oyunlaştırma servisini kurar."""
     return GamificationService(
-        SqlGamificationRepository(_connector(engine), dialect=engine.dialect.name)
+        ShelfSyncRepository(_connector(engine), dialect=engine.dialect.name)
     )
 
 
