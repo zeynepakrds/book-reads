@@ -47,7 +47,7 @@ def reading_stats(session: Session, user: User, profile: dict[str, Any]) -> dict
         )
         .select_from(completed_books.join(Book, completed_books.c.book_id == Book.id))
         .where(completed_books.c.user_id == user.id)
-        .group_by(func.coalesce(Book.category, "uncategorized"))
+        .group_by(Book.category)
         .order_by(func.count().desc(), func.coalesce(Book.category, "uncategorized").asc())
     ).all()
 
