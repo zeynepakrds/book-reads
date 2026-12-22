@@ -322,6 +322,14 @@ ok(mine2.includes("Arkadaşlarım") && mine2.includes(`@${USER}`), "Arkadaş lis
 ok(mine2.includes("Simyacı") && mine2.includes("4/4 doğru"), "Arkadaşın son okuma hareketi (kitap, doğru sayısı) görünüyor");
 ok(!(await friendsHtml(jar3)).includes(`@${USER}`), "Arkadaş olmayan, başkasının arkadaş listesini göremiyor");
 
+// Arkadaş sıralaması: yalnızca sunucunun çizdiği HTML'e bakılır (betik verisi iki listeyi de taşır).
+const boardText = async (query) =>
+  strip((await (await fetch(`${BASE}/siralama${query}`, { headers: { Cookie: jar } })).text()).replace(/<script[\s\S]*?<\/script>/g, ""));
+const everyone = await boardText("");
+ok(everyone.includes(USER2) && everyone.includes(USER3), "Herkes sekmesi arkadaş olmayanı da listeliyor");
+const onlyFriends = await boardText("?kapsam=arkadaslar");
+ok(onlyFriends.includes(USER2) && !onlyFriends.includes(USER3), "Arkadaşlar sekmesi yalnızca arkadaşları listeliyor");
+
 // Arkadaşlıktan çıkar
 const friendId = reqId(mine2);
 ok((await callAction("removeFriendship", [friendId], jar3)).includes("bulunamadı"), "Üçüncü kişi başkasının arkadaşlığını silemedi");

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { Crown, Flame } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useSettings } from "@/components/SettingsProvider";
+import type { Leaderboard } from "@/lib/server/users";
 import type { Player } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -30,29 +31,27 @@ const podium = [
 ];
 
 type Props = {
-  players: Player[];
+  board: Leaderboard;
   /** Yalnızca üyeler için: kendisi ve arkadaşları. Misafirde sekme görünmez. */
-  friends?: Player[];
+  friends?: Leaderboard;
   meId?: string;
+  /** `?kapsam=arkadaslar` ile sayfa arkadaş sekmesinde açılır. */
+  initialScope?: Scope;
 };
 
-export function LeaderboardTable({ players, friends, meId }: Props) {
+export function LeaderboardTable({ board, friends, meId, initialScope = "all" }: Props) {
   const [period, setPeriod] = useState<Period>("week");
-  const [scope, setScope] = useState<Scope>("all");
-  const shown = scope === "friends" && friends ? friends : players;
+  const [scope, setScope] = useState<Scope>(friends ? initialScope : "all");
+  // Sıra backend'den (K4) gelir; burada yeniden sıralanmaz.
+  const shown = (scope === "friends" && friends ? friends : board)[period];
   const { settings } = useSettings();
   // Ziyaretçinin kendi satırı Ayarlar'daki ad ve avatarla görünür.
-  const withMe = useMemo(
+  const ranked = useMemo(
     () => shown.map((p) => (p.id === meId ? { ...p, name: settings.name, color: settings.color, icon: settings.icon } : p)),
     [shown, meId, settings.name, settings.color, settings.icon],
   );
 
   const value = (p: Player) => (period === "week" ? p.weeklyXp : p.xp);
-
-  const ranked = useMemo(
-    () => [...withMe].sort((a, b) => (period === "week" ? b.weeklyXp - a.weeklyXp : b.xp - a.xp)),
-    [withMe, period],
-  );
 
   const rest = ranked.slice(3);
 

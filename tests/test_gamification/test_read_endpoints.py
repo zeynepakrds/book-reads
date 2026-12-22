@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.api.gamification import build_read_service
 from app.core.auth import passwords
 from app.db.models import Book
+from app.services.gamification.errors import InvalidRequestError
 from app.services.gamification.read_service import GamificationReadService
 from app.services.gamification.sql_reader import SqlGamificationReader
 from tests.test_books.conftest import *  # noqa: F403  (veritabanı ve uygulama donanımı)
@@ -411,6 +412,18 @@ def test_friends_board_drops_blocked_and_inactive(client: TestClient, engine: En
 
     assert _names(client.get(BOARD, params=FRIENDS, headers=ayse.auth)) == ["ayse"]
     assert _names(client.get(BOARD, params=FRIENDS, headers=mert.auth)) == ["mert"]
+
+
+def test_friends_scope_needs_a_viewer_below_the_api(engine: Engine) -> None:
+    """API 401 döndürür; servis ve depo da görensiz arkadaş listesi üretmez."""
+    base = build_read_service(engine)
+    with pytest.raises(InvalidRequestError):
+        base.leaderboard("weekly", 1, 20, None, friends_only=True)
+    with pytest.raises(ValueError, match="viewer_id"):
+        base._reader.leaderboard_rows(
+            week_start=date(2026, 12, 14), week_start_utc=datetime(2026, 12, 13, 21, tzinfo=timezone.utc),
+            viewer_id=None, friends_only=True,
+        )
 
 
 def test_friends_board_requires_a_member(client: TestClient) -> None:
