@@ -170,6 +170,7 @@ ReadServiceDep = Annotated[GamificationReadService, Depends(read_service)]
 
 
 @router.get("/gamification/me", summary="XP, seviye, seri, freeze, haftalık XP ve rozetlerim")
+@router.get("/users/me/gamification", summary="XP, seviye, seri, freeze, haftalık XP ve rozetlerim")
 def my_gamification(member: MemberDep, service: ReadServiceDep) -> dict[str, Any]:
     try:
         return service.profile(str(member[0].id))
