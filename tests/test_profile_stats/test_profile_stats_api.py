@@ -135,7 +135,7 @@ def test_completed_book_categories_include_null_and_count_uniquely(
     me = member_factory("kategoriokur")
     books = seeded.scalars(select(Book).order_by(Book.slug).limit(3)).all()
     assert len(books) == 3
-    for book, category in zip(books, ("distopya", "distopya", None)):
+    for book, category in zip(books, ("distopya", "distopya", None), strict=True):
         book.category = category
     seeded.commit()
 
