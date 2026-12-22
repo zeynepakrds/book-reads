@@ -14,7 +14,7 @@ from tests.test_books.conftest import _pg_engine  # noqa: F401
 from tests.test_friends.conftest import Member, member_factory  # noqa: F401
 
 
-def test_profile_alias_matches_existing_endpoint(client: TestClient, member_factory) -> None:
+def test_profile_alias_matches_existing_endpoint(client: TestClient, member_factory) -> None:  # noqa: F811
     assert client.get("/api/v1/users/me/gamification").status_code == 401
     me = member_factory("profilci")
     old = client.get("/api/v1/gamification/me", headers=me.auth)
@@ -23,7 +23,7 @@ def test_profile_alias_matches_existing_endpoint(client: TestClient, member_fact
     assert old.json() == new.json()
 
 
-def test_empty_stats_have_twelve_zero_weeks(client: TestClient, member_factory) -> None:
+def test_empty_stats_have_twelve_zero_weeks(client: TestClient, member_factory) -> None:  # noqa: F811
     assert client.get("/api/v1/users/me/stats").status_code == 401
     me = member_factory("bosokur")
     res = client.get("/api/v1/users/me/stats", headers=me.auth)
@@ -39,7 +39,7 @@ def test_empty_stats_have_twelve_zero_weeks(client: TestClient, member_factory) 
 
 
 def test_reading_log_counts_once_even_after_idempotent_replay(
-    client: TestClient, member_factory, seeded: Session
+    client: TestClient, member_factory, seeded: Session  # noqa: F811
 ) -> None:
     me = member_factory("sayfaokur")
     book = seeded.scalar(select(Book).where(Book.page_count.is_not(None)))
@@ -59,7 +59,7 @@ def test_reading_log_counts_once_even_after_idempotent_replay(
 
 
 def test_summary_private_except_self_and_accepted_friends(
-    client: TestClient, member_factory, engine: Engine
+    client: TestClient, member_factory, engine: Engine  # noqa: F811
 ) -> None:
     me, friend = member_factory("kendiokur"), member_factory("arkadasokur")
     url = f"/api/v1/users/{friend.username}/summary"
