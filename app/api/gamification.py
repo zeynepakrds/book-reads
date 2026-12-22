@@ -184,8 +184,14 @@ def leaderboard(
     period: Annotated[Literal["weekly", "all"], Query()] = "weekly",
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
+    scope: Annotated[Literal["all", "friends"], Query()] = "all",
 ) -> dict[str, Any]:
     """Herkese açıktır. Üye oturumuyla çağrılırsa, üyeyi engellediği ya da üyenin engellediği
-    okurlar listede görünmez (``docs/13_friends_api.md``) ve üyenin satırı ``is_me`` ile işaretlenir."""
+    okurlar listede görünmez (``docs/13_friends_api.md``) ve üyenin satırı ``is_me`` ile işaretlenir.
+
+    ``scope=friends`` üye oturumu ister ve yalnızca görenin kendisiyle arkadaşlarını sıralar."""
     viewer_id = str(viewer[0].id) if viewer else None
-    return service.leaderboard(period, page, size, viewer_id)
+    friends_only = scope == "friends"
+    if friends_only and viewer_id is None:
+        raise CatalogError(401, "unauthorized", "Bu işlem için giriş yapmalısın.")
+    return service.leaderboard(period, page, size, viewer_id, friends_only=friends_only)

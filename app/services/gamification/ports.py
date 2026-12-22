@@ -87,7 +87,9 @@ class GamificationReader(Protocol):
 
     def leaderboard_rows(
         self, *, week_start: date, week_start_utc: datetime, viewer_id: str | None,
+        friends_only: bool = False,
     ) -> list[LeaderboardRow]:
         """Sıralamaya girebilecek aktif üyeler, sırasız. Görenle arasında engel olanlar listelenmez.
+        ``friends_only`` ile liste görenin kendisi ve kabul edilmiş arkadaşlarıdır.
 
         Sıralama (K4) ve sayfalama okuma servisinde yapılır."""

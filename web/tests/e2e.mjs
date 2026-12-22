@@ -210,6 +210,8 @@ const profile = strip(await (await fetch(`${BASE}/profil`, { headers: { Cookie: 
 ok(profile.includes(`@${USER}`) && profile.includes(`Toplam ${quizTotal} XP`), "Profil XP'yi backend'den (/gamification/me) gösteriyor");
 ok(profile.includes("İlk Adım") && profile.includes("Rozetler"), "Profilde backend rozet kataloğu var");
 ok((await (await fetch(`${BASE}/siralama`)).text()).includes(USER), "Üye sıralamada görünüyor");
+const boardTabs = async (cookie) => (await (await fetch(`${BASE}/siralama`, { headers: { Cookie: cookie } })).text()).includes("Sıralama kapsamı");
+ok((await boardTabs(jar)) && !(await boardTabs("")), "Arkadaş sıralaması sekmesi yalnızca üyeye görünüyor");
 
 section("Raflar ve okuma kaydı");
 

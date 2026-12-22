@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 
 export default async function LeaderboardPage() {
   const [players, user] = await Promise.all([getLeaderboardPlayers(), getCurrentUser()]);
+  const friends = user ? await getLeaderboardPlayers("friends") : undefined;
   return (
     <div className={`${container} py-12 sm:py-16`}>
       <PageHeader
@@ -21,7 +22,7 @@ export default async function LeaderboardPage() {
         description="Meydan okuma ve düellolardan kazanılan XP ile sıralanırsın. Haftalık sıralama her pazartesi sıfırlanır."
       />
       <div className="mx-auto mt-10 max-w-3xl">
-        <LeaderboardTable players={players} meId={user ? `u:${user.username}` : undefined} />
+        <LeaderboardTable players={players} friends={friends} meId={user ? `u:${user.username}` : undefined} />
       </div>
     </div>
   );

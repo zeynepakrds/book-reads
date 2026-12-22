@@ -225,12 +225,13 @@ const LEADERBOARD_SIZE = 50;
 /**
  * Haftalık ve tüm zamanların ilk 50'si birleştirilir (tablo iki dönemi de
  * gösterir). Üye oturumu varsa backend, üyeyle arasında engel olan okurları
- * listeden çıkarır.
+ * listeden çıkarır. `scope: "friends"` üye oturumu ister: liste üyenin
+ * kendisi ve arkadaşlarıdır.
  */
-export async function getLeaderboardPlayers(): Promise<Player[]> {
+export async function getLeaderboardPlayers(scope: "all" | "friends" = "all"): Promise<Player[]> {
   const [weekly, all] = await Promise.all(
     (["weekly", "all"] as const).map((period) =>
-      api<LeaderboardPage>("/api/v1/leaderboard", { query: { period, size: LEADERBOARD_SIZE } }),
+      api<LeaderboardPage>("/api/v1/leaderboard", { query: { period, scope, size: LEADERBOARD_SIZE } }),
     ),
   );
   const players = new Map<string, Player>();

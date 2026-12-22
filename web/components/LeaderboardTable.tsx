@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { Crown, Flame } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
@@ -9,6 +10,12 @@ import type { Player } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Period = "week" | "all";
+type Scope = "all" | "friends";
+
+const scopes: { id: Scope; label: string }[] = [
+  { id: "all", label: "Herkes" },
+  { id: "friends", label: "Arkadaşlar" },
+];
 
 const periods: { id: Period; label: string }[] = [
   { id: "week", label: "Bu hafta" },
@@ -22,13 +29,22 @@ const podium = [
   { rank: 3, height: "h-20", bar: "bg-[#f3b78a]" },
 ];
 
-export function LeaderboardTable({ players, meId }: { players: Player[]; meId?: string }) {
+type Props = {
+  players: Player[];
+  /** Yalnızca üyeler için: kendisi ve arkadaşları. Misafirde sekme görünmez. */
+  friends?: Player[];
+  meId?: string;
+};
+
+export function LeaderboardTable({ players, friends, meId }: Props) {
   const [period, setPeriod] = useState<Period>("week");
+  const [scope, setScope] = useState<Scope>("all");
+  const shown = scope === "friends" && friends ? friends : players;
   const { settings } = useSettings();
   // Ziyaretçinin kendi satırı Ayarlar'daki ad ve avatarla görünür.
   const withMe = useMemo(
-    () => players.map((p) => (p.id === meId ? { ...p, name: settings.name, color: settings.color, icon: settings.icon } : p)),
-    [players, meId, settings.name, settings.color, settings.icon],
+    () => shown.map((p) => (p.id === meId ? { ...p, name: settings.name, color: settings.color, icon: settings.icon } : p)),
+    [shown, meId, settings.name, settings.color, settings.icon],
   );
 
   const value = (p: Player) => (period === "week" ? p.weeklyXp : p.xp);
@@ -42,30 +58,65 @@ export function LeaderboardTable({ players, meId }: { players: Player[]; meId?: 
 
   return (
     <div>
-      <div role="tablist" aria-label="Sıralama dönemi" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
-        {periods.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={period === p.id}
-            onClick={() => setPeriod(p.id)}
-            className="relative rounded-full px-5 py-2 text-sm font-semibold"
-          >
-            {period === p.id && (
-              <motion.span
-                layoutId="period-pill"
-                className="absolute inset-0 rounded-full bg-card shadow-[0_2px_0_0_var(--line)]"
-                transition={{ type: "spring", stiffness: 400, damping: 32 }}
-              />
-            )}
-            <span className="relative">{p.label}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-3">
+        <div role="tablist" aria-label="Sıralama dönemi" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
+          {periods.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={period === p.id}
+              onClick={() => setPeriod(p.id)}
+              className="relative rounded-full px-5 py-2 text-sm font-semibold"
+            >
+              {period === p.id && (
+                <motion.span
+                  layoutId="period-pill"
+                  className="absolute inset-0 rounded-full bg-card shadow-[0_2px_0_0_var(--line)]"
+                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                />
+              )}
+              <span className="relative">{p.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {friends && (
+          <div role="tablist" aria-label="Sıralama kapsamı" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
+            {scopes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={scope === s.id}
+                onClick={() => setScope(s.id)}
+                className={cn("rounded-full px-5 py-2 text-sm font-semibold", scope === s.id && "bg-card shadow-[0_2px_0_0_var(--line)]")}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Sunucu yanıtında üye kendi satırını her zaman görür; boş liste yükleme hatasıdır. */}
+      {scope === "friends" && ranked.length <= 1 && (
+        <p className="mt-6 text-sm text-ink-soft">
+          {ranked.length === 0 ? (
+            "Arkadaş sıralaması şu an yüklenemedi."
+          ) : (
+            <>
+              Listede yalnızca sen varsın.{" "}
+              <Link href="/arkadaslar" className="font-semibold underline">
+                Arkadaş ekle
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+
       {/* Kürsü */}
-      <div key={period} className="mt-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
+      <div key={`${scope}-${period}`} className="mt-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
         {podium.map(({ rank, height, bar }) => {
           const p = ranked[rank - 1];
           if (!p) return <div key={rank} />;
@@ -96,7 +147,7 @@ export function LeaderboardTable({ players, meId }: { players: Player[]; meId?: 
       </div>
 
       {/* Diğerleri */}
-      <ol start={4} className="mt-2 overflow-hidden rounded-3xl border border-line bg-card">
+      <ol start={4} className={cn("mt-2 overflow-hidden rounded-3xl border border-line bg-card", rest.length === 0 && "hidden")}>
         {rest.map((p, i) => {
           const isMe = p.id === meId;
           return (

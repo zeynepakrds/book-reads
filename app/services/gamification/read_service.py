@@ -169,17 +169,24 @@ class GamificationReadService:
 
     def leaderboard(
         self, period: str, page: int, size: int, viewer_id: str | None = None,
+        friends_only: bool = False,
     ) -> dict[str, Any]:
-        """Sayfalı sıralama. `viewer_id` verilirse görenle arasında engel olan üyeler listelenmez."""
+        """Sayfalı sıralama. `viewer_id` verilirse görenle arasında engel olan üyeler listelenmez.
+
+        ``friends_only`` ile yalnızca görenin kendisi ve arkadaşları sıralanır; `viewer_id` zorunludur.
+        """
         if period not in ("weekly", "all"):
             raise InvalidRequestError("period 'weekly' ya da 'all' olmalıdır.", "period")
         if page < 1 or not 1 <= size <= MAX_PAGE_SIZE:
             raise InvalidRequestError(f"page >= 1 ve 1 <= size <= {MAX_PAGE_SIZE} olmalıdır.", "page")
         viewer = canonical_uuid(viewer_id, "viewer_id") if viewer_id else None
+        if friends_only and viewer is None:
+            raise InvalidRequestError("Arkadaş sıralaması için viewer_id gerekir.", "viewer_id")
         now = self._clock()
         today = self._today(DEFAULT_TIMEZONE, None, now)
         rows = self._reader.leaderboard_rows(
             week_start=today.week_start, week_start_utc=today.week_start_utc, viewer_id=viewer,
+            friends_only=friends_only,
         )
         ranked = sorted(
             ((row, self._current_streak(row, now)) for row in rows),
