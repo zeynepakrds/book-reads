@@ -152,7 +152,7 @@ Tamamlanan kitaplar `user_completed_books` tablosundan `book_id` ile `books` tab
 - Sonuçlar kitap sayısı azalan sırada döndürülür; eşitlikte kategori koduna göre sıralanır.
 - Tamamlanan kitabı olmayan üyelerde boş dizi döndürülür.
 
-Bu dağılımın tamamlanan kitap sayısına mı, okunan sayfaya mı dayanacağı ekip onayında kesinleştirilmelidir.
+Kategori dağılımı tamamlanan **benzersiz kitap sayısına** dayanır; okunan sayfa miktarına göre ağırlıklandırılmaz. Bu tercih ekip incelemesinde uygun bulunmuştur.
 
 #### 3.2.4. Son 12 haftalık okuma
 
@@ -176,6 +176,10 @@ Kullanılacak alanlar:
 - Haftalar eskiden yeniye sıralanır.
 - Henüz tamamlanmamış mevcut hafta da diziye dahildir.
 
+`weekly_pages`, okuma gününü ifade eden `gamification_reading_events.effective_date` üzerinden gruplanır. Buna karşılık profildeki `weekly_xp`, `week_start_utc` sınırına göre `created_at` üzerinden hesaplanır. Gece yarısına veya hafta sınırına yakın kayıtlarda haftalık sayfa ve XP farklı haftalara düşebilir; bu fark bilinçlidir.
+
+Hiç okuma yapmamış üye için `books_completed: 0`, `total_pages_read: 0`, boş `category_distribution` ve `pages_read: 0` içeren **tam 12** haftalık kayıt döndürülür. `user_gamification` satırı bulunmayan yeni üyenin mevcut servis tarafından sağlanan varsayılan durumu kullanılır; bu durum 404 değildir.
+
 Böylece web tarafında ek tarih hesaplamasına gerek kalmadan grafik çizilebilir.
 
 ### 3.3. Başka bir üyenin profil özeti
@@ -184,14 +188,15 @@ Böylece web tarafında ek tarih hesaplamasına gerek kalmadan grafik çizilebil
 
 **Yetki:** Üye oturumu zorunlu.
 
-**Önerilen erişim kuralı:** Yalnızca `friendships.status == "accepted"` olan üyeler birbirlerinin özetini görebilir.
+**Erişim kuralı:** Başka bir üyenin özetini yalnızca `friendships.status == "accepted"` olan arkadaşı görebilir. Kullanıcı kendi `username` değeriyle istek yaparsa arkadaşlık kontrolü gerekmeksizin kendi sınırlı özetini görebilir.
 
 - Her istekte geçerli üye oturumu aranır.
 - Arkadaş olmayan veya taraflardan biri diğerini engellemiş olan kullanıcılara özet verilmez.
-- Yetkisiz veya bulunamayan hedefler için aynı `404 profile_not_found` yanıtı önerilir; kullanıcı varlığı ifşa edilmez.
+- Bulunamayan, pasif (`users.is_active = false`) veya erişim izni olmayan hedefler için aynı `404 profile_not_found` yanıtı döndürülür. Böylece özet ucunda arkadaşlık/engel durumu ifşa edilmez.
+- Kullanıcının kendi kullanıcı adıyla yaptığı istekte aynı sınırlı özet döner; pasif hesaplarda aktif üye oturumu şartı ve hedefin aktiflik denetimi korunur.
 - E-posta, oturum, güvenlik bilgileri veya kişisel okuma kaydı ayrıntıları döndürülmez.
 
-Bu görünürlük ve hata davranışı ekip onayına tabidir. Kontrol mevcut `friendships` tablosuyla yapılır; yeni arkadaşlık modeli oluşturulmaz.
+İlişki kontrolü mevcut `friendships` tablosuyla yapılır; yeni arkadaşlık modeli oluşturulmaz. `accepted` olmayan ilişki ve engelleme durumları tek 404 yanıtında birleşir.
 
 **Örnek yanıt:**
 
@@ -211,7 +216,9 @@ Bu görünürlük ve hata davranışı ekip onayına tabidir. Kontrol mevcut `fr
 }
 ```
 
-Örnek rozet kodu ve değerler temsilidir.
+Örnek rozet kodu ve değerler temsilidir. Arkadaş özetindeki `badges` dizisi yalnızca **kazanılmış** rozetleri içerir; her rozet nesnesinde yalnızca `code` ve `title` bulunur. `earned`, ilerleme, hedef ve kazanılmamış rozet bilgileri paylaşılmaz.
+
+Özetteki `current_streak`, saklanan ham sütundan doğrudan alınmaz: oyunlaştırma servisinin `_current_streak()`/`settled_streak()` hesabıyla hedef kullanıcının saat dilimine göre güncel seri bulunur. `level`, saklanan `current_level` yerine `calculate_level(total_xp)` üzerinden hesaplanır. Böylece arkadaş özeti, kişisel profil ve liderlik tablosu tutarlı kalır.
 
 **Paylaşılmaması gereken alanlar:**
 
@@ -224,7 +231,7 @@ Bu görünürlük ve hata davranışı ekip onayına tabidir. Kontrol mevcut `fr
 
 Arkadaşlık durumu mevcut `friendships` tablosundan kontrol edilir. Yeni bir arkadaşlık tablosu oluşturulmaz.
 
-**Açık karar:** Arkadaş olmayan kullanıcıların tamamen reddedilmesi mi, yoksa yalnızca herkese açık bir alt özet görmesi mi gerektiği web ekibiyle netleştirilecektir.
+Arkadaş olmayan kullanıcılar için herkese açık bir alt özet sunulmaz. Hedef kullanıcının var olup olmadığına ve ilişki durumuna bakılmaksızın yetkisiz sorgular aynı `404 profile_not_found` hatasını verir.
 
 ## 4. Veritabanı kaynakları
 
@@ -233,7 +240,7 @@ Arkadaşlık durumu mevcut `friendships` tablosundan kontrol edilir. Yeni bir ar
 | `users` | Kullanıcı kimliği ve kullanıcı adı |
 | `user_gamification` | XP, seviye, seri durumuna ait veriler |
 | `gamification_reading_events` | Okuma sayfaları ve tarihler |
-| `user_books` | Raf ve tamamlanma bilgileri |
+| `user_completed_books` | Tamamlanan benzersiz kitap sayısı ve kategori dağılımı |
 | `books` | Kitap kategorileri |
 | `friendships` | Arkadaşlık ve engelleme kontrolü |
 
@@ -258,9 +265,8 @@ Bütün hata yanıtları mevcut API hata sözleşmesine uyar:
 |---|---|---|
 | 401 | `unauthorized` | Geçerli üye oturumu yok |
 | 404 | `profile_not_found` | Arkadaş profili bulunamadı veya erişim izni yok |
-| 404 | `user_not_found` | Kendi profil verisi sistemde bulunamadı |
 
-Arkadaş profili için `404 profile_not_found` kullanılması önerilir; böylece kullanıcı varlığı yetkisiz kişilere açıklanmaz. Hata kodları mevcut `CatalogError` ve kullanıcı/arkadaşlık API sözleşmeleriyle karşılaştırılacak ve ekip onayıyla kesinleştirilecektir.
+Hiç okuma kaydı bulunmaması veya yeni üyenin `user_gamification` kaydının henüz oluşmamış olması 404 değildir. `GET /api/v1/users/me/stats` bu durumda sıfır değerlerle ve 12 boş hafta girdisiyle `200 OK` döndürür. Arkadaş özetindeki `404 profile_not_found`, ilişki/engel durumunu açığa çıkarmamak için ortak hata yanıtıdır.
 
 ## 6. Web entegrasyonu
 
@@ -276,7 +282,7 @@ Mevcut web profil alanları ile backend karşılıkları:
 
 Backend rozetleri `code`, `title`, `description`, `earned` ve ilerleme alanlarını içeren nesneler olarak döndürür. Web `ClientAccount.badges` alanı ise `string[]` biçimindedir. Görsel `Badge` nesnelerine dönüştürmek için mevcut `web/lib/data/badges.ts` içindeki `toBadge()` kullanılır; yeni rozet görünüm kuralı backend'e eklenmez.
 
-Bu eşleme web'in gerçek `ClientAccount` tipiyle doğrulanacak; onay sonrasında `docs/11_reading_shelves.md` içine de eklenecektir.
+Bu eşleme A5'e ait olduğundan bu sözleşmede tutulur; `docs/11_reading_shelves.md` dosyasına taşınmaz. Web entegrasyonunda `ClientAccount` alanlarıyla uyumluluğu doğrulanır.
 
 Web ekibiyle koordinasyon dışında `web/` dosyaları A5 kapsamında değiştirilmez.
 
@@ -292,23 +298,23 @@ A5'in tamamlanması için:
 6. Tekrarlanan idempotent okuma istekleri haftalık sayfa toplamını artırmaz.
 7. Kategori dağılımı ve `NULL` kategori durumu doğru hesaplanır.
 8. Haftalık istatistikler tam 12 eleman içerir.
-9. Okuma yapılmayan haftalar sıfır döner.
+9. Okuma yapılmayan haftalar sıfır döner; hiç okuma yapmamış yeni üyeye `200 OK`, sıfır kitap/sayfa, boş kategori listesi ve `pages_read: 0` olan 12 hafta döndürülür.
 10. Yıl ve hafta geçişlerinde tarihler doğru hesaplanır.
-11. Arkadaşlık ve engelleme izinleri uygulanır.
-12. SQLite ve PostgreSQL testleri geçer.
-13. Yeni kod için en az %90 test kapsamı sağlanır.
-14. Mevcut A4 oyunlaştırma davranışı bozulmaz.
+11. Arkadaşlık, engelleme ve pasif hesap izinleri uygulanır; kullanıcı kendi kullanıcı adıyla kendi sınırlı özetini görebilir.
+12. Arkadaş özetinde yalnızca kazanılmış rozetlerin `code` ve `title` alanları yer alır; seviye ve güncel seri oyunlaştırma motorundan hesaplanır.
+13. SQLite ve PostgreSQL testleri geçer.
+14. Yeni kod için en az %90 test kapsamı sağlanır.
+15. Mevcut A4 oyunlaştırma davranışı bozulmaz.
 
-## 8. Ekip onayı gerektiren kararlar
+## 8. İncelemede netleşen kararlar
 
-Kod geliştirmesinden önce aşağıdakiler netleştirilmelidir:
+Beyza'nın PR #42 incelemesi doğrultusunda uygulama için şu tercihler kayda geçirilmiştir:
 
-- `/users/me/gamification` için mevcut endpoint'e alternatif adres eklenmesi.
-- Kategori dağılımının tamamlanan kitaplara göre hesaplanması.
-- Kategorisi olmayan kitapların `uncategorized` olarak döndürülmesi.
-- 12 haftalık grafiğin mevcut haftayı içermesi.
-- Arkadaş profilinin yalnızca kabul edilmiş arkadaşlara açılması.
-- Arkadaş profili için önerilen `404 profile_not_found` davranışı ve kullanıcı varlığının gizlenmesi.
-- Rozetlerin herkese açık özetinde hangi alanlarla gösterileceği.
+- `/users/me/gamification`, mevcut `/gamification/me` handler'ının alternatif adresi olacak; aynı servis ve yanıt korunacak.
+- Kategori dağılımı tamamlanan benzersiz kitap sayısına dayanacak; `NULL` kategori `uncategorized` olacak.
+- Haftalık sayfa grafiği kullanıcının mevcut haftasını ve önceki 11 haftayı kapsayacak; okuma günü için `effective_date` kullanılacak. Haftalık XP'nin `created_at` ile hesaplanmasından doğan sınır farkı belgelenmiştir.
+- Başka kullanıcı özetleri yalnızca kabul edilmiş arkadaşlara açılacak; bulunamayan, pasif, engellemiş veya arkadaş olmayan hedefler için aynı `404 profile_not_found` dönecek. Kullanıcı kendi sınırlı özetini görebilecek.
+- Arkadaş özetinde yalnızca kazanılmış rozetlerin `code` ve `title` alanları paylaşılacak.
+- Web `ClientAccount` eşleme notları A5 sözleşmesinde kalacak.
 
-Bu kararlar onaylandıktan sonra A5 kod geliştirmesine geçilir.
+Bu maddeler review yorumlarına göre güncellendi; nihai onay ve uygulama PR'ı ayrı aşamalardır.
