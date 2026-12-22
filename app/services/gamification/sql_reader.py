@@ -30,6 +30,11 @@ _NOT_BLOCKED = (
     " AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'blocked' AND ("
     "(f.user_low_id = ? AND f.user_high_id = u.id) OR (f.user_high_id = ? AND f.user_low_id = u.id)))"
 )
+#: Görenin kendisi ve kabul edilmiş arkadaşları (çift tek satırdır, iki yön de aranır).
+_ONLY_FRIENDS = (
+    " AND (u.id = ? OR EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND ("
+    "(f.user_low_id = ? AND f.user_high_id = u.id) OR (f.user_high_id = ? AND f.user_low_id = u.id))))"
+)
 #: Profilin "bugün"ü hesaplarken kullandığı son etkin gün (bkz. ``user_snapshot``).
 _LAST_DAY = "SELECT user_id, MAX(effective_date) AS last_day FROM user_daily_progress GROUP BY user_id"
 _STATE_COLUMNS = (
@@ -127,8 +132,11 @@ class SqlGamificationReader:
     # ─── sıralama ─────────────────────────────────────────────────
     def leaderboard_rows(
         self, *, week_start: date, week_start_utc: datetime, viewer_id: str | None,
+        friends_only: bool = False,
     ) -> list[LeaderboardRow]:
         """Sıralamaya girebilecek tüm aktif üyeler (görenle arasında engel olanlar hariç), sırasız.
+
+        ``friends_only`` ile liste görenin kendisi ve kabul edilmiş arkadaşlarıyla sınırlanır.
 
         Sıralama ve sayfalama burada değil okuma servisinde yapılır: K4'ün ikinci anahtarı
         "güncel seri"dir ve bu, profildeki gibi freeze kurallarıyla bugüne göre hesaplanır
@@ -139,6 +147,11 @@ class SqlGamificationReader:
         if viewer_id is not None:
             where += _NOT_BLOCKED
             where_params += [viewer_id, viewer_id]
+        if friends_only:
+            if viewer_id is None:
+                raise ValueError("friends_only için viewer_id gerekir.")
+            where += _ONLY_FRIENDS
+            where_params += [viewer_id, viewer_id, viewer_id]
         weekly_params = [week_start.isoformat(), self._ts(week_start_utc)]
         sql = (
             "SELECT u.id, u.username, u.display_name, u.avatar_color, u.avatar_icon, "

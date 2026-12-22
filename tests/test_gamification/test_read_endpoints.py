@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.api.gamification import build_read_service
 from app.core.auth import passwords
 from app.db.models import Book
+from app.services.gamification.errors import InvalidRequestError
 from app.services.gamification.read_service import GamificationReadService
 from app.services.gamification.sql_reader import SqlGamificationReader
 from tests.test_books.conftest import *  # noqa: F403  (veritabanı ve uygulama donanımı)
@@ -358,9 +359,82 @@ def test_inactive_members_are_not_listed(client: TestClient, engine: Engine, mak
     assert _names(client.get(BOARD)) == ["ayse"]
 
 
+def _befriend(client: TestClient, a: Member, b: Member) -> None:
+    """a istek gönderir, b de gönderince istek kabul edilir."""
+    for sender, target in ((a, b), (b, a)):
+        res = client.post("/api/v1/friends/requests", json={"username": target.username}, headers=sender.auth)
+        assert res.status_code in (200, 201), res.text
+
+
+FRIENDS = {"scope": "friends"}
+
+
+def test_friends_board_lists_only_me_and_accepted_friends(client: TestClient, make) -> None:
+    ayse, mert, deniz = make("ayse"), make("mert"), make("deniz")
+    make("cem")
+    _befriend(client, ayse, mert)
+    res = client.post("/api/v1/friends/requests", json={"username": "deniz"}, headers=ayse.auth)
+    assert res.status_code == 201, res.text  # bekleyen istek arkadaşlık sayılmaz
+
+    body = client.get(BOARD, params=FRIENDS, headers=ayse.auth).json()
+    assert sorted(i["username"] for i in body["items"]) == ["ayse", "mert"]
+    assert body["total"] == 2
+    assert [i["rank"] for i in body["items"]] == [1, 2]
+    # İlişki iki yönlüdür; bekleyen isteğin alıcısı yalnızca kendini görür.
+    assert sorted(_names(client.get(BOARD, params=FRIENDS, headers=mert.auth))) == ["ayse", "mert"]
+    assert _names(client.get(BOARD, params=FRIENDS, headers=deniz.auth)) == ["deniz"]
+    # Varsayılan kapsam değişmedi.
+    assert client.get(BOARD, headers=ayse.auth).json()["total"] == 4
+
+
+def test_friends_board_keeps_period_order_and_paging(client: TestClient, engine: Engine, make) -> None:
+    ayse, mert, cem = make("ayse"), make("mert"), make("cem")
+    _befriend(client, ayse, mert)
+    set_state(engine, ayse.user_id, total_xp=100)
+    set_state(engine, mert.user_id, total_xp=500)
+    set_state(engine, cem.user_id, total_xp=900)
+
+    params = {**FRIENDS, "period": "all", "size": 1}
+    first = client.get(BOARD, params=params, headers=ayse.auth).json()
+    second = client.get(BOARD, params={**params, "page": 2}, headers=ayse.auth).json()
+    assert [(i["username"], i["rank"]) for i in first["items"] + second["items"]] == [("mert", 1), ("ayse", 2)]
+    assert first["total"] == 2
+
+
+def test_friends_board_drops_blocked_and_inactive(client: TestClient, engine: Engine, make) -> None:
+    ayse, mert, deniz = make("ayse"), make("mert"), make("deniz")
+    _befriend(client, ayse, mert)
+    _befriend(client, ayse, deniz)
+    res = client.post("/api/v1/friends/blocks", json={"username": "mert"}, headers=ayse.auth)
+    assert res.status_code == 201, res.text
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET is_active = :f WHERE username = 'deniz'"), {"f": False})
+
+    assert _names(client.get(BOARD, params=FRIENDS, headers=ayse.auth)) == ["ayse"]
+    assert _names(client.get(BOARD, params=FRIENDS, headers=mert.auth)) == ["mert"]
+
+
+def test_friends_scope_needs_a_viewer_below_the_api(engine: Engine) -> None:
+    """API 401 döndürür; servis ve depo da görensiz arkadaş listesi üretmez."""
+    base = build_read_service(engine)
+    with pytest.raises(InvalidRequestError):
+        base.leaderboard("weekly", 1, 20, None, friends_only=True)
+    with pytest.raises(ValueError, match="viewer_id"):
+        base._reader.leaderboard_rows(
+            week_start=date(2026, 12, 14), week_start_utc=datetime(2026, 12, 13, 21, tzinfo=timezone.utc),
+            viewer_id=None, friends_only=True,
+        )
+
+
+def test_friends_board_requires_a_member(client: TestClient) -> None:
+    res = client.get(BOARD, params=FRIENDS)
+    assert res.status_code == 401
+    assert res.json()["error"]["code"] == "unauthorized"
+
+
 @pytest.mark.parametrize(
     "params",
-    [{"period": "monthly"}, {"size": 0}, {"size": 51}, {"page": 0}],
+    [{"period": "monthly"}, {"size": 0}, {"size": 51}, {"page": 0}, {"scope": "everyone"}],
 )
 def test_leaderboard_rejects_bad_parameters(client: TestClient, params: dict) -> None:
     assert client.get(BOARD, params=params).status_code == 422

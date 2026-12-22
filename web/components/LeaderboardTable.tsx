@@ -1,14 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { Crown, Flame } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useSettings } from "@/components/SettingsProvider";
+import type { Leaderboard } from "@/lib/server/users";
 import type { Player } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Period = "week" | "all";
+type Scope = "all" | "friends";
+
+const scopes: { id: Scope; label: string }[] = [
+  { id: "all", label: "Herkes" },
+  { id: "friends", label: "Arkadaşlar" },
+];
 
 const periods: { id: Period; label: string }[] = [
   { id: "week", label: "Bu hafta" },
@@ -22,50 +30,92 @@ const podium = [
   { rank: 3, height: "h-20", bar: "bg-[#f3b78a]" },
 ];
 
-export function LeaderboardTable({ players, meId }: { players: Player[]; meId?: string }) {
+type Props = {
+  board: Leaderboard;
+  /** Yalnızca üyeler için: kendisi ve arkadaşları. Misafirde sekme görünmez. */
+  friends?: Leaderboard;
+  meId?: string;
+  /** `?kapsam=arkadaslar` ile sayfa arkadaş sekmesinde açılır. */
+  initialScope?: Scope;
+};
+
+export function LeaderboardTable({ board, friends, meId, initialScope = "all" }: Props) {
   const [period, setPeriod] = useState<Period>("week");
+  const [scope, setScope] = useState<Scope>(friends ? initialScope : "all");
+  // Sıra backend'den (K4) gelir; burada yeniden sıralanmaz.
+  const shown = (scope === "friends" && friends ? friends : board)[period];
   const { settings } = useSettings();
   // Ziyaretçinin kendi satırı Ayarlar'daki ad ve avatarla görünür.
-  const withMe = useMemo(
-    () => players.map((p) => (p.id === meId ? { ...p, name: settings.name, color: settings.color, icon: settings.icon } : p)),
-    [players, meId, settings.name, settings.color, settings.icon],
+  const ranked = useMemo(
+    () => shown.map((p) => (p.id === meId ? { ...p, name: settings.name, color: settings.color, icon: settings.icon } : p)),
+    [shown, meId, settings.name, settings.color, settings.icon],
   );
 
   const value = (p: Player) => (period === "week" ? p.weeklyXp : p.xp);
-
-  const ranked = useMemo(
-    () => [...withMe].sort((a, b) => (period === "week" ? b.weeklyXp - a.weeklyXp : b.xp - a.xp)),
-    [withMe, period],
-  );
 
   const rest = ranked.slice(3);
 
   return (
     <div>
-      <div role="tablist" aria-label="Sıralama dönemi" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
-        {periods.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={period === p.id}
-            onClick={() => setPeriod(p.id)}
-            className="relative rounded-full px-5 py-2 text-sm font-semibold"
-          >
-            {period === p.id && (
-              <motion.span
-                layoutId="period-pill"
-                className="absolute inset-0 rounded-full bg-card shadow-[0_2px_0_0_var(--line)]"
-                transition={{ type: "spring", stiffness: 400, damping: 32 }}
-              />
-            )}
-            <span className="relative">{p.label}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-3">
+        <div role="tablist" aria-label="Sıralama dönemi" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
+          {periods.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={period === p.id}
+              onClick={() => setPeriod(p.id)}
+              className="relative rounded-full px-5 py-2 text-sm font-semibold"
+            >
+              {period === p.id && (
+                <motion.span
+                  layoutId="period-pill"
+                  className="absolute inset-0 rounded-full bg-card shadow-[0_2px_0_0_var(--line)]"
+                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                />
+              )}
+              <span className="relative">{p.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {friends && (
+          <div role="tablist" aria-label="Sıralama kapsamı" className="inline-flex rounded-full bg-wall p-1 ring-1 ring-line">
+            {scopes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={scope === s.id}
+                onClick={() => setScope(s.id)}
+                className={cn("rounded-full px-5 py-2 text-sm font-semibold", scope === s.id && "bg-card shadow-[0_2px_0_0_var(--line)]")}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Sunucu yanıtında üye kendi satırını her zaman görür; boş liste yükleme hatasıdır. */}
+      {scope === "friends" && ranked.length <= 1 && (
+        <p className="mt-6 text-sm text-ink-soft">
+          {ranked.length === 0 ? (
+            "Arkadaş sıralaması şu an yüklenemedi."
+          ) : (
+            <>
+              Listede yalnızca sen varsın.{" "}
+              <Link href="/arkadaslar" className="font-semibold underline">
+                Arkadaş ekle
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+
       {/* Kürsü */}
-      <div key={period} className="mt-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
+      <div key={`${scope}-${period}`} className="mt-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
         {podium.map(({ rank, height, bar }) => {
           const p = ranked[rank - 1];
           if (!p) return <div key={rank} />;
@@ -96,7 +146,7 @@ export function LeaderboardTable({ players, meId }: { players: Player[]; meId?: 
       </div>
 
       {/* Diğerleri */}
-      <ol start={4} className="mt-2 overflow-hidden rounded-3xl border border-line bg-card">
+      <ol start={4} className={cn("mt-2 overflow-hidden rounded-3xl border border-line bg-card", rest.length === 0 && "hidden")}>
         {rest.map((p, i) => {
           const isMe = p.id === meId;
           return (

@@ -210,6 +210,11 @@ kullanılır (bkz. `docs/10` Bölüm 5).
 - Pasif üyeler listelenmez. Üye oturumuyla çağrılırsa, görenle arasında engel
   olan okurlar (iki yönde de) listeden çıkar (`docs/13`) ve görenin satırı
   `is_me: true` olur.
+- **Arkadaş sıralaması (`scope=friends`):** Üye oturumu zorunludur
+  (yoksa `401 unauthorized`). Listede yalnızca görenin kendisi ve kabul edilmiş
+  arkadaşları vardır; bekleyen istekler ve engellenenler girmez. Sıralama (K4),
+  dönem ve sayfalama kuralları aynıdır; `rank` ve `total` bu listeye göredir.
+  Varsayılan `scope=all`.
 
 ### 3.4 Yetki
 
@@ -229,7 +234,7 @@ Yönetici rolü `python -m app.scripts.users set-role <kullanıcı_adı> admin` 
 | Yöntem | Yol | Yetki | İş |
 |---|---|---|---|
 | `GET` | `/api/v1/gamification/me` | Üye | XP, seviye, seri, freeze, haftalık XP, rozetler |
-| `GET` | `/api/v1/leaderboard?period=weekly\|all&page=1&size=20` | Herkese açık | Sayfalı sıralama (`size` 1–50, `page` ≥ 1) |
+| `GET` | `/api/v1/leaderboard?period=weekly\|all&scope=all\|friends&page=1&size=20` | Herkese açık (`scope=friends`: üye) | Sayfalı sıralama (`size` 1–50, `page` ≥ 1) |
 
 ### 4.2 Quiz
 

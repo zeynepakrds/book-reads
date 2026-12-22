@@ -63,3 +63,25 @@ Ders notlarındaki "Aman Dikkat" listesi bu modülde şöyle karşılandı:
 - Gizli bilgi (anahtar, parola) koda ya da ayar dosyasına yazılmadı; bu modül
   yeni bir ortam değişkeni getirmiyor.
 - Yetki kontrolü her uçta oturumdan okunur; istemciden gelen kimliğe güvenilmez.
+
+## Arkadaş sıralaması (A6, PR #44)
+
+**Araç:** Claude Code (Claude Sonnet). Sözleşme maddesi (`docs/15`), backend,
+web sekmesi ve testler yapay zekâya yazdırıldı. Doğrulama: pytest, web uçtan uca
+testleri, tip kontrolü, CI (PostgreSQL ve SonarQube Cloud dahil).
+
+**Yapay zekâ nerede eksik kaldı:** İlk sürümde testler ve CI yeşildi, yapay zekâ
+işi "hazır" olarak bildirdi. Ekip üyesinin PR incelemesi şunları yakaladı:
+
+| Eksik | Neden testler yakalamadı | Düzeltme |
+|---|---|---|
+| Arkadaş listesi ilk 50 kişiyle sınırlıydı (arkadaş sınırı 200) | Testlerde 50'den fazla üye yok | Web tüm sayfaları çekiyor |
+| Web listeyi yalnızca XP'ye göre yeniden sıralıyordu; eşitlikte K4 kuralı bozulabiliyordu (A6'dan önceki koddan kalma) | K4 yalnızca backend'de test ediliyordu | Web backend'in sırasını kullanıyor |
+| E2E testi yalnızca sekmenin görünürlüğüne bakıyordu | Listelenen kişiler doğrulanmıyordu | İki görünümde üyeler doğrulanıyor |
+| Yeni kod kapsamı %90 hedefinin altındaydı (%83,3) | Kapsam yerelde ölçülmemişti | Eksik iki kontrol için birim testi |
+
+**Sınır:** Sekmeye tıklayarak geçiş ve 50'den fazla arkadaşla sayfalama
+otomatik test edilmiyor.
+
+**Ders:** Testlerin geçmesi, özelliğin eksiksiz olduğunu göstermiyor; sınır
+değerleri (200 arkadaş, eşit XP) ayrıca sorulmalı.

@@ -210,6 +210,8 @@ const profile = strip(await (await fetch(`${BASE}/profil`, { headers: { Cookie: 
 ok(profile.includes(`@${USER}`) && profile.includes(`Toplam ${quizTotal} XP`), "Profil XP'yi backend'den (/gamification/me) gösteriyor");
 ok(profile.includes("İlk Adım") && profile.includes("Rozetler"), "Profilde backend rozet kataloğu var");
 ok((await (await fetch(`${BASE}/siralama`)).text()).includes(USER), "Üye sıralamada görünüyor");
+const boardTabs = async (cookie) => (await (await fetch(`${BASE}/siralama`, { headers: { Cookie: cookie } })).text()).includes("Sıralama kapsamı");
+ok((await boardTabs(jar)) && !(await boardTabs("")), "Arkadaş sıralaması sekmesi yalnızca üyeye görünüyor");
 
 section("Raflar ve okuma kaydı");
 
@@ -319,6 +321,14 @@ const mine2 = await friendsHtml(jar2);
 ok(mine2.includes("Arkadaşlarım") && mine2.includes(`@${USER}`), "Arkadaş listede görünüyor");
 ok(mine2.includes("Simyacı") && mine2.includes("4/4 doğru"), "Arkadaşın son okuma hareketi (kitap, doğru sayısı) görünüyor");
 ok(!(await friendsHtml(jar3)).includes(`@${USER}`), "Arkadaş olmayan, başkasının arkadaş listesini göremiyor");
+
+// Arkadaş sıralaması: yalnızca sunucunun çizdiği HTML'e bakılır (betik verisi iki listeyi de taşır).
+const boardText = async (query) =>
+  strip((await (await fetch(`${BASE}/siralama${query}`, { headers: { Cookie: jar } })).text()).replace(/<script[\s\S]*?<\/script>/g, ""));
+const everyone = await boardText("");
+ok(everyone.includes(USER2) && everyone.includes(USER3), "Herkes sekmesi arkadaş olmayanı da listeliyor");
+const onlyFriends = await boardText("?kapsam=arkadaslar");
+ok(onlyFriends.includes(USER2) && !onlyFriends.includes(USER3), "Arkadaşlar sekmesi yalnızca arkadaşları listeliyor");
 
 // Arkadaşlıktan çıkar
 const friendId = reqId(mine2);

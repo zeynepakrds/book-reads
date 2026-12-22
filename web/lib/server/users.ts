@@ -222,31 +222,41 @@ type LeaderboardPage = { items: LeaderboardItem[]; total: number };
 
 const LEADERBOARD_SIZE = 50;
 
+/** İki dönemin listesi; her biri backend'in K4 sırasıyla gelir. */
+export type Leaderboard = { week: Player[]; all: Player[] };
+
+const toPlayer = (p: LeaderboardItem): Player => ({
+  id: `u:${p.username}`,
+  name: p.display_name,
+  xp: p.total_xp,
+  weeklyXp: p.weekly_xp,
+  streak: p.current_streak,
+  color: p.avatar_color,
+  icon: p.avatar_icon,
+});
+
 /**
- * Haftalık ve tüm zamanların ilk 50'si birleştirilir (tablo iki dönemi de
- * gösterir). Üye oturumu varsa backend, üyeyle arasında engel olan okurları
- * listeden çıkarır.
+ * Herkes sıralamasında ilk 50 alınır; arkadaş sıralamasında tüm sayfalar
+ * çekilir (arkadaş sayısı 200'e kadar çıkabilir). İstek başarısızsa liste boş döner.
  */
-export async function getLeaderboardPlayers(): Promise<Player[]> {
-  const [weekly, all] = await Promise.all(
-    (["weekly", "all"] as const).map((period) =>
-      api<LeaderboardPage>("/api/v1/leaderboard", { query: { period, size: LEADERBOARD_SIZE } }),
-    ),
-  );
-  const players = new Map<string, Player>();
-  for (const res of [weekly, all]) {
-    if (!res.ok) continue;
-    for (const p of res.data.items) {
-      players.set(p.user_id, {
-        id: `u:${p.username}`,
-        name: p.display_name,
-        xp: p.total_xp,
-        weeklyXp: p.weekly_xp,
-        streak: p.current_streak,
-        color: p.avatar_color,
-        icon: p.avatar_icon,
-      });
-    }
+async function getPeriod(period: "weekly" | "all", scope: "all" | "friends"): Promise<Player[]> {
+  const players: Player[] = [];
+  for (let page = 1; ; page++) {
+    const res = await api<LeaderboardPage>("/api/v1/leaderboard", {
+      query: { period, scope, page, size: LEADERBOARD_SIZE },
+    });
+    if (!res.ok) return [];
+    players.push(...res.data.items.map(toPlayer));
+    if (scope === "all" || res.data.items.length === 0 || players.length >= res.data.total) return players;
   }
-  return [...players.values()];
+}
+
+/**
+ * Sıra backend'de belirlenir; web listeyi yeniden sıralamaz. Üye oturumu varsa
+ * backend, üyeyle arasında engel olan okurları listeden çıkarır.
+ * `scope: "friends"` üye oturumu ister: üyenin kendisi ve arkadaşları.
+ */
+export async function getLeaderboard(scope: "all" | "friends" = "all"): Promise<Leaderboard> {
+  const [week, all] = await Promise.all([getPeriod("weekly", scope), getPeriod("all", scope)]);
+  return { week, all };
 }

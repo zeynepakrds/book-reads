@@ -10,7 +10,7 @@ import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
 import { btnOnDark, btnPrimary, btnSecondary, card, container } from "@/components/ui";
 import { badges } from "@/lib/data/badges";
-import { getLeaderboardPlayers } from "@/lib/server/users";
+import { getLeaderboard } from "@/lib/server/users";
 import { getBooks, getQuestionCounts } from "@/lib/server/content";
 
 const steps = [
@@ -37,9 +37,9 @@ const steps = [
 const medalColors = ["#ffbe3d", "#c9c2e8", "#f3b78a"];
 
 export default async function HomePage() {
-  const [books, counts, players] = await Promise.all([getBooks(), getQuestionCounts(), getLeaderboardPlayers()]);
+  const [books, counts, board] = await Promise.all([getBooks(), getQuestionCounts(), getLeaderboard()]);
   const questionTotal = Object.values(counts).reduce((a, b) => a + b, 0);
-  const top = [...players].sort((a, b) => b.weeklyXp - a.weeklyXp).slice(0, 5);
+  const top = board.week.slice(0, 5);
 
   return (
     <>
