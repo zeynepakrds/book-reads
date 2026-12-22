@@ -2,7 +2,7 @@
 
 **Sorumlu:** Kitap API'si ve Veri Entegrasyonu (Beyza Taşpınar)
 **Muhatap:** Web ekibi (Next.js arayüzü), Matematik/Gamification ekibi
-**Durum:** Taslak — ekip incelemesini bekliyor
+**Durum:** Uygulandı. Uygulamadaki farklar ve açık konular: `docs/08` Bölüm 6
 **İlgili belge:** `docs/04_database_schema_contract.md` (gamification; `book_id` ve `pages` bu katalogdan gelir)
 
 ---
@@ -323,6 +323,6 @@ Elle kitap ekleme (`source = 'manual'`) ve içerik düzenleme (özet, ana fikirl
 ## 8. Açık Konular
 
 1. **Yönetici yetkisi:** `import`, `POST` ve `PATCH` uçları yönetici ister. Uygulandı: yönetici oturumu (`POST /api/v1/admin/login`, `users.role = 'admin'`) ya da sunucular arası işler için servis anahtarı (`BOOKS_ADMIN_TOKEN`). Ayrıntılar `docs/10`.
-2. **Kitap silme:** Web panelinde kitap silinince soruları ve yorumları da siliniyor. Gamification kayıtları (`user_completed_books`) varken silme yerine "yayından kaldırma" (`is_published`) önerilir. Karar bekliyor.
-3. **Web ile API'nin bağlanması:** Next.js uygulamasının veriyi bu API'den çekmeye ne zaman geçeceği web ekibiyle planlanacak.
+2. **Kitap silme:** Uygulandı: `DELETE /api/v1/admin/books/{id}`. Okuma ya da raf kaydı olan kitap silinmez (`409 book_in_use`). "Yayından kaldırma" (`is_published`) hâlâ karar bekliyor.
+3. **Web ile API'nin bağlanması:** Tamamlandı. Web bütün verisini bu API'den okur ve yazar (`docs/08` Bölüm 4.2).
 4. **Hız sınırı:** Google'a giden aramalar (`source=google|all`) istemci IP'si başına dakikada 10, tüm istemciler için toplam dakikada 60 ile sınırlıdır (ortam değişkenleriyle değiştirilebilir, bkz. `docs/08`). Sınır aşılınca yerel sonuçlar yine döner. Değerler ekip incelemesine açıktır.
