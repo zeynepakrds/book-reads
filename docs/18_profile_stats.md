@@ -141,7 +141,9 @@ Yalnızca geçerli okuma olayları sayılmalıdır. Aynı `idempotency_key` ile 
 
 #### 3.2.3. Kategori dağılımı
 
-Veri kaynağı: `books.category`.
+Veri kaynağı: `user_completed_books` ve `books.category`.
+
+Tamamlanan kitaplar `user_completed_books` tablosundan `book_id` ile `books` tablosuna bağlanır. Bu sayede kategori dağılımı, mevcut oyunlaştırma profilinin `books_completed` hesabıyla tutarlı kalır. Tekrarlanan okuma olayları aynı kitabı birden fazla kez saydırmaz.
 
 **Önerilen hesaplama:** Tamamlanan benzersiz kitaplar kategorilerine göre gruplanır.
 
@@ -165,7 +167,9 @@ Kullanılacak alanlar:
 **Önerilen hesaplama:**
 
 - Haftalar pazartesi başlar.
-- Türkiye saatine göre mevcut hafta ve önceki 11 hafta gösterilir.
+- Kullanıcının `user_gamification.timezone` değeri ve `GamificationReadService.profile()` tarafından kullanılan tarih/hafta kuralları esas alınır.
+- Kullanıcının yerel saat dilimine göre mevcut hafta ve önceki 11 hafta gösterilir; dönen güncel `week_start`, profil yanıtındaki `week_start` ile aynı olmalıdır.
+- Farklı saat dilimleri ve yıl/hafta geçişleri test edilir.
 - Her haftanın başlangıcı ISO `YYYY-MM-DD` biçiminde verilir.
 - Her okuma kaydı yalnızca kendi `effective_date` tarihinin ait olduğu haftaya eklenir.
 - Okuma olmayan haftalarda `pages_read: 0` döndürülür.
@@ -180,9 +184,14 @@ Böylece web tarafında ek tarih hesaplamasına gerek kalmadan grafik çizilebil
 
 **Yetki:** Üye oturumu zorunlu.
 
-**Önerilen erişim kuralı:** Yalnızca arkadaşlığı `accepted` olan üyeler birbirlerinin özetini görebilir.
+**Önerilen erişim kuralı:** Yalnızca `friendships.status == "accepted"` olan üyeler birbirlerinin özetini görebilir.
 
-Engellenmiş üyeler ve arkadaş olmayan kullanıcılar başka bir üyenin özetine erişemez. Bu kural mevcut arkadaşlık davranışıyla karşılaştırılarak ekip tarafından onaylanmalıdır.
+- Her istekte geçerli üye oturumu aranır.
+- Arkadaş olmayan veya taraflardan biri diğerini engellemiş olan kullanıcılara özet verilmez.
+- Yetkisiz veya bulunamayan hedefler için aynı `404 profile_not_found` yanıtı önerilir; kullanıcı varlığı ifşa edilmez.
+- E-posta, oturum, güvenlik bilgileri veya kişisel okuma kaydı ayrıntıları döndürülmez.
+
+Bu görünürlük ve hata davranışı ekip onayına tabidir. Kontrol mevcut `friendships` tablosuyla yapılır; yeni arkadaşlık modeli oluşturulmaz.
 
 **Örnek yanıt:**
 
@@ -248,10 +257,10 @@ Bütün hata yanıtları mevcut API hata sözleşmesine uyar:
 | HTTP | Kod | Durum |
 |---|---|---|
 | 401 | `unauthorized` | Geçerli üye oturumu yok |
-| 403 | `profile_forbidden` | Hedef kullanıcının özetine erişim izni yok |
-| 404 | `user_not_found` | İstenen kullanıcı bulunamadı |
+| 404 | `profile_not_found` | Arkadaş profili bulunamadı veya erişim izni yok |
+| 404 | `user_not_found` | Kendi profil verisi sistemde bulunamadı |
 
-Hata kodları mevcut `CatalogError` ve kullanıcı/arkadaşlık API sözleşmeleriyle karşılaştırılarak kesinleştirilecektir. Özellikle başka kullanıcıların varlığını açığa çıkarmamak için 403/404 davranışı ekip tarafından kararlaştırılmalıdır.
+Arkadaş profili için `404 profile_not_found` kullanılması önerilir; böylece kullanıcı varlığı yetkisiz kişilere açıklanmaz. Hata kodları mevcut `CatalogError` ve kullanıcı/arkadaşlık API sözleşmeleriyle karşılaştırılacak ve ekip onayıyla kesinleştirilecektir.
 
 ## 6. Web entegrasyonu
 
@@ -262,10 +271,12 @@ Mevcut web profil alanları ile backend karşılıkları:
 | `xp` | `total_xp` |
 | `weeklyXp` | `weekly_xp` |
 | `streak` | `streak.current` |
-| `badges` | `badges` |
+| `badges` | Kazanılmış rozetlerin kodları: `badges.filter(b => b.earned).map(b => b.code)` |
 | `quizzesCompleted` | `stats.quizzes_completed` |
 
-Bu tablo `ClientAccount` alanlarıyla doğrulanacak; onay sonrasında `docs/11_reading_shelves.md` içine de eklenecektir.
+Backend rozetleri `code`, `title`, `description`, `earned` ve ilerleme alanlarını içeren nesneler olarak döndürür. Web `ClientAccount.badges` alanı ise `string[]` biçimindedir. Görsel `Badge` nesnelerine dönüştürmek için mevcut `web/lib/data/badges.ts` içindeki `toBadge()` kullanılır; yeni rozet görünüm kuralı backend'e eklenmez.
+
+Bu eşleme web'in gerçek `ClientAccount` tipiyle doğrulanacak; onay sonrasında `docs/11_reading_shelves.md` içine de eklenecektir.
 
 Web ekibiyle koordinasyon dışında `web/` dosyaları A5 kapsamında değiştirilmez.
 
@@ -297,7 +308,7 @@ Kod geliştirmesinden önce aşağıdakiler netleştirilmelidir:
 - Kategorisi olmayan kitapların `uncategorized` olarak döndürülmesi.
 - 12 haftalık grafiğin mevcut haftayı içermesi.
 - Arkadaş profilinin yalnızca kabul edilmiş arkadaşlara açılması.
-- Arkadaşlık yetki hatalarında 403 ve 404 davranışı.
+- Arkadaş profili için önerilen `404 profile_not_found` davranışı ve kullanıcı varlığının gizlenmesi.
 - Rozetlerin herkese açık özetinde hangi alanlarla gösterileceği.
 
 Bu kararlar onaylandıktan sonra A5 kod geliştirmesine geçilir.
