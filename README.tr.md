@@ -62,6 +62,28 @@ Tarayıcı  →  Next.js (web/)  →  FastAPI (app/)  →  SQLite / PostgreSQL
 - **Backend (`app/`):** verinin tek kaynağı. REST API'yi (`/api/v1/...`) sunar; veritabanı, kimlik doğrulama ve oyunlaştırma kuralları ondadır.
 - **Web (`web/`):** Next.js arayüzü. Veri saklamaz. Backend'e yalnızca sunucu tarafından, `BACKEND_URL` ile bağlanır; tarayıcı backend'le doğrudan konuşmaz. Oturum anahtarı httpOnly çerezde durur ve backend'e `Authorization: Bearer` olarak iletilir.
 
+## Yapay Zekâ Araçları
+
+Yapay zekâ; tasarım, kod, test ve belgelerde geliştirme yardımcısı olarak kullanıldı. Çıktıları otomatik testler, ruff, CI ve pull request incelemesiyle denetlendi.
+
+| Araç | Kullanım alanı |
+|---|---|
+| Claude / Claude Code (Anthropic) | Arkadaşlık modülü ve arkadaş sıralaması: API sözleşmesi, kod, test ve belgeler ([docs/14](docs/14_friends_ai_log.md)). Kitap API'si, Google Books entegrasyonu ve üyelik: API sözleşmeleri, kod, test ve belgeler. Web uygulaması ([web/README](web/README.md)). Diğer bazı commit'lerde ortak yazar |
+| ChatGPT (OpenAI) | Okuma rafları: API tasarımı, test senaryoları ve hata analizi ([yapay zekâ geliştirme kaydı](docs/AI_DEVELOPMENT_LOG.md)) |
+| Antigravity (Gemini) | Bazı commit'lerde ortak yazar |
+
+## Zorluklar ve Çözümler
+
+| Zorluk | Çözüm |
+|---|---|
+| Aynı anda gelen iki istek, aynı iki kişi için iki arkadaşlık satırı oluşturabiliyordu | Her çift için tek satır; veritabanı kısıtlarıyla korunur (`uq_friendships_pair`, `chk_friendships_order`) |
+| Kullanıcı aramasındaki `_` karakteri SQL'de joker karakter gibi davranıyordu | `startswith(..., autoescape=True)` |
+| Çok uzun ya da bölünmüş okuma oturumlarıyla haksız XP kazanılabilirdi | Azalan verim, günlük XP tavanı ve oturumu bölmenin XP'yi değiştirmemesi |
+| Okuma rafları: UUID tür uyuşmazlığı, eksik bir uç ve döngüsel import | Testler ve OpenAPI uç listesiyle bulunup düzeltildi |
+| Arkadaş sıralaması testlerden ve CI'dan geçti, ama yalnızca 50 kişi gösteriyordu ve eşitlik sırasını bozabiliyordu | Pull request incelemesinde bulundu; web artık bütün sayfaları okuyor ve backend'in sırasını koruyor |
+
+Son örnek en önemli dersimiz: testlerin geçmesi bir özelliğin eksiksiz olduğunu göstermez; yapay zekânın yazdığı kodun insan tarafından incelenmesi hâlâ önemlidir.
+
 ## Kurulum
 
 ### Gerekenler

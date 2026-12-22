@@ -66,9 +66,9 @@ Browser  →  Next.js (web/)  →  FastAPI (app/)  →  SQLite / PostgreSQL
 
 AI was used as a development assistant for design, code, tests and documentation. Its output was checked with automated tests, ruff, CI and pull request review.
 
-| Tool | Used for (as recorded in the repository) |
+| Tool | Used for |
 |---|---|
-| Claude / Claude Code (Anthropic) | Friends module and friends leaderboard: API contract, code, tests and documentation ([docs/14](docs/14_friends_ai_log.md)); co-author of other commits |
+| Claude / Claude Code (Anthropic) | Friends module and friends leaderboard: API contract, code, tests and documentation ([docs/14](docs/14_friends_ai_log.md)). Books API, Google Books integration and user accounts: API contracts, code, tests and documentation. Web application ([web/README](web/README.md)). Co-author of other commits |
 | ChatGPT (OpenAI) | Reading shelves: API design, test scenarios and error analysis ([AI development log](docs/AI_DEVELOPMENT_LOG.md)) |
 | Antigravity (Gemini) | Co-author of some commits |
 
