@@ -29,6 +29,8 @@ from app.api.friends import router as friends_router
 from app.api.gamification import build_read_service, build_service, reading_logs_router
 from app.api.gamification import router as gamification_router
 from app.api.reading_logs import router as reading_logs_get_router
+from app.api.profile_stats import router as profile_stats_router
+from app.api.profile_stats import summary_router as profile_summary_router
 from app.api.reading_shelves import router as reading_shelves_router
 from app.config import Settings, get_settings
 from app.core.books.google_books import GoogleBooksClient
@@ -116,6 +118,8 @@ def create_app(
     app.include_router(admin_panel_router)
     app.include_router(activity_router)
     app.include_router(reading_shelves_router)
+    app.include_router(profile_stats_router)
+    app.include_router(profile_summary_router)
 
     @app.get("/health", tags=["system"], summary="Sağlık kontrolü")
     def health() -> dict:
