@@ -62,6 +62,28 @@ Browser  →  Next.js (web/)  →  FastAPI (app/)  →  SQLite / PostgreSQL
 - **Backend (`app/`):** the single source of truth. It exposes the REST API (`/api/v1/...`) and owns the database, the authentication and the gamification rules.
 - **Web (`web/`):** the Next.js user interface. It stores no data. It calls the backend only from the server, using `BACKEND_URL`; the browser never talks to the backend directly. The session token is kept in an httpOnly cookie and forwarded to the backend as `Authorization: Bearer`.
 
+## AI Tools
+
+AI was used as a development assistant for design, code, tests and documentation. Its output was checked with automated tests, ruff, CI and pull request review.
+
+| Tool | Used for (as recorded in the repository) |
+|---|---|
+| Claude / Claude Code (Anthropic) | Friends module and friends leaderboard: API contract, code, tests and documentation ([docs/14](docs/14_friends_ai_log.md)); co-author of other commits |
+| ChatGPT (OpenAI) | Reading shelves: API design, test scenarios and error analysis ([AI development log](docs/AI_DEVELOPMENT_LOG.md)) |
+| Antigravity (Gemini) | Co-author of some commits |
+
+## Challenges and Solutions
+
+| Challenge | Solution |
+|---|---|
+| Two simultaneous requests could create two friendship rows for the same pair | One row per pair, enforced by database constraints (`uq_friendships_pair`, `chk_friendships_order`) |
+| `_` in a user search acted as an SQL wildcard | `startswith(..., autoescape=True)` |
+| Reading XP could be farmed with large or split sessions | Diminishing returns, a daily XP cap and session-split invariance |
+| Reading shelves: UUID type mismatch, a missing route and a circular import | Found through tests and the OpenAPI route list, then fixed |
+| The friends leaderboard passed tests and CI but showed only 50 people and could break the tie-break order | Found in pull request review; the web now reads all pages and keeps the backend order |
+
+The last case is our main lesson: passing tests do not show that a feature is complete, so human review of AI-written code still matters.
+
 ## Getting Started
 
 ### Requirements
