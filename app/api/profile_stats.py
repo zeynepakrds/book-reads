@@ -11,6 +11,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import Column, MetaData, Table, Uuid, func, select
+
+from app.core.friends.rules import pair_of
+from app.db.friends import Friendship
+from app.services.books import CatalogError
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_member, get_session
@@ -91,3 +95,46 @@ def my_stats(
 ) -> dict[str, Any]:
     user = member[0]
     return reading_stats(session, user, service.profile(str(user.id)))
+
+
+# Public-facing path uses a separate router to avoid /users/me prefix.
+summary_router = APIRouter(prefix="/api/v1/users", tags=["profile-stats"])
+
+
+@summary_router.get("/{username}/summary", summary="Kabul edilmiş arkadaşın sınırlı profil özeti")
+def member_summary(
+    username: str,
+    session: SessionDep,
+    member: MemberDep,
+    service: ReadServiceDep,
+) -> dict[str, Any]:
+    viewer = member[0]
+    target = session.scalar(select(User).where(User.username == username.strip().lower()))
+    if target is None or not target.is_active:
+        raise CatalogError(404, "profile_not_found", "Profil bulunamadı.")
+
+    if target.id != viewer.id:
+        low, high = pair_of(viewer.id, target.id)
+        relation = session.scalar(
+            select(Friendship).where(
+                Friendship.user_low_id == low,
+                Friendship.user_high_id == high,
+                Friendship.status == "accepted",
+            )
+        )
+        if relation is None:
+            raise CatalogError(404, "profile_not_found", "Profil bulunamadı.")
+
+    profile = service.profile(str(target.id))
+    return {
+        "username": target.username,
+        "total_xp": profile["total_xp"],
+        "level": profile["level"]["current"],
+        "current_streak": profile["streak"]["current"],
+        "books_completed": profile["stats"]["books_completed"],
+        "badges": [
+            {"code": badge["code"], "title": badge["title"]}
+            for badge in profile["badges"]
+            if badge["earned"]
+        ],
+    }
