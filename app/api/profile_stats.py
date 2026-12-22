@@ -11,17 +11,16 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import Column, MetaData, Table, Uuid, func, select
-
-from app.core.friends.rules import pair_of
-from app.db.friends import Friendship
-from app.services.books import CatalogError
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_member, get_session
 from app.api.gamification import read_service
+from app.core.friends.rules import pair_of
+from app.db.friends import Friendship
 from app.db.models import Book
 from app.db.reading_logs import ReadingLog
 from app.db.users import User, UserSession
+from app.services.books import CatalogError
 from app.services.gamification.read_service import GamificationReadService
 
 router = APIRouter(prefix="/api/v1/users/me", tags=["profile-stats"])
