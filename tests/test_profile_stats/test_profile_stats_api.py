@@ -121,6 +121,47 @@ def test_summary_private_except_self_and_accepted_friends(
     assert client.get(url, headers=me.auth).status_code == 404
 
 
+
+def test_pending_friendship_is_private_until_accepted_in_both_directions(
+    client: TestClient, member_factory  # noqa: F811
+) -> None:
+    sender = member_factory("istekgonderen")
+    receiver = member_factory("istekalan")
+    sender_url = f"/api/v1/users/{sender.username}/summary"
+    receiver_url = f"/api/v1/users/{receiver.username}/summary"
+
+    unknown = client.get("/api/v1/users/bulunmayanokur/summary", headers=sender.auth)
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]["code"] == "profile_not_found"
+
+    requested = client.post(
+        "/api/v1/friends/requests",
+        headers=sender.auth,
+        json={"username": receiver.username},
+    )
+    assert requested.status_code == 201, requested.text
+
+    for viewer, url in ((sender, receiver_url), (receiver, sender_url)):
+        response = client.get(url, headers=viewer.auth)
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "profile_not_found"
+
+    accepted = client.post(
+        "/api/v1/friends/requests",
+        headers=receiver.auth,
+        json={"username": sender.username},
+    )
+    assert accepted.status_code in (200, 201), accepted.text
+
+    for viewer, url, expected_username in (
+        (sender, receiver_url, receiver.username),
+        (receiver, sender_url, sender.username),
+    ):
+        response = client.get(url, headers=viewer.auth)
+        assert response.status_code == 200, response.text
+        assert response.json()["username"] == expected_username
+
+
 def _clock(client: TestClient, engine: Engine, now: datetime) -> None:
     """All endpoint dates use the same fixed test instant."""
     reader = build_read_service(engine)._reader
