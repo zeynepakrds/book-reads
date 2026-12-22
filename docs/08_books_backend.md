@@ -19,7 +19,7 @@
 | Google eşleştirmesi | `app/services/google_matching.py`, `app/scripts/match_google.py` | Katalogdaki kitapları Google kayıtlarıyla eşleştirir; yalnızca ISBN, Google kimliği ve kapak adresi yazılır. |
 | Üyelik | `app/core/auth/`, `app/services/auth.py`, `app/api/auth.py`, `app/scripts/users.py` | `users` ve `user_sessions` tabloları, kayıt/giriş/oturum uçları, yönetici rolü, web'den üye aktarma. Ayrıntılar: `docs/10`. |
 | Okuma kaydı bağlantısı | `app/api/gamification.py`, `migrations/versions/0004_gamification.py` | Oyunlaştırma ekibinin `POST /api/v1/reading-logs` ucunu uygulamaya bağlar: oyunlaştırma tabloları (Alembic), üye oturumundan kimlik, uygulamanın veritabanı bağlantısı, üye başına hız sınırı. Kurallar ve uç: `docs/04`, `docs/12`. |
-| Testler | `tests/test_books/` | 306 test (üyelik ve okuma kaydı bağlantısı dahil). Google'a gerçek istek atılmaz. |
+| Testler | `tests/test_books/` | 324 test (üyelik ve okuma kaydı bağlantısı dahil). Google'a gerçek istek atılmaz. |
 | CI | `.github/workflows/books-api-ci.yml` | Ruff, SQLite (Python 3.10/3.12/3.13) ve PostgreSQL 16. |
 
 Oyunlaştırma kodu (`app/core/gamification/`, `app/services/gamification/`, `app/api/v1/`, `db/migrations/005_gamification.sql`, `tests/test_gamification/`, `gamification-ci.yml`) değiştirilmedi.
@@ -50,6 +50,20 @@ Testler:
 python -m pytest tests/test_books                       # SQLite
 TEST_DATABASE_URL=postgresql+psycopg://... python -m pytest tests/test_books  # PostgreSQL
 ```
+
+### CI bağımlılık kilidi (`requirements-ci.lock`)
+
+Books API, Gamification ve SonarCloud CI'ları paketleri `requirements-ci.lock` dosyasından kurar (`friends-ci.yml` şimdilik doğrudan `requirements-dev.txt` kullanıyor). Dosyada her paketin sürümü ve hash değeri sabittir; `--require-hashes` nedeniyle kilitte olmayan ya da hash'i tutmayan paket kurulmaz. `requirements.txt` ya da `requirements-dev.txt` değişince kilidi yeniden üretin ve aynı commit'e ekleyin:
+
+```bash
+python -m pip install uv
+python -m uv pip compile requirements-dev.txt --universal --python-version 3.10 --generate-hashes --no-header -o requirements-ci.lock
+```
+
+* Dosyayı elle düzenlemeyin. Komut, dosyanın başındaki açıklama satırlarını siler; commit'ten önce geri ekleyin.
+* Komut, kilitteki sürümleri gereksinimlere uydukları sürece korur. Hepsini yükseltmek için `--upgrade`, tek paketi yükseltmek için `--upgrade-package <ad>` ekleyin.
+* `--python-version 3.10`, CI'daki en eski Python sürümüdür. En eski sürüm değişirse bu değeri de değiştirin.
+* Kilidi yerelde denemek için temiz bir sanal ortamda: `python -m pip install --only-binary :all: --require-hashes -r requirements-ci.lock`
 
 ### Ortam değişkenleri
 

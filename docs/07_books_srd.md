@@ -1,10 +1,10 @@
 # BookReads — Kitap API'si ve Veri Entegrasyonu
 # Yazılım Gereksinimleri Dokümanı (SRD)
 
-**Sürüm:** 0.1 (Taslak)
-**Tarih:** 2026-12-10
+**Sürüm:** 0.2
+**Tarih:** 2026-12-10 (son güncelleme: 2026-12-22)
 **Hazırlayan:** Beyza Taşpınar (Kitap API'si ve Veri Entegrasyonu)
-**Durum:** Ekip incelemesini bekliyor
+**Durum:** Modül uygulandı (`docs/08`). Açık kalan konular Bölüm 8'dedir
 **İlgili belgeler:** `docs/06_books_api_contract.md` (şema ve API sözleşmesi), `docs/04_database_schema_contract.md` (gamification)
 
 ---
@@ -253,11 +253,11 @@ Her gereksinimin ayrıntılı istek/yanıt biçimi `docs/06_books_api_contract.m
 
 ## 8. Açık Konular
 
-| # | Konu | Etkilediği gereksinim | Kimle |
-|---|---|---|---|
-| A1 | FastAPI'de yönetici yetkisinin doğrulanma yöntemi (ortak oturum, servis anahtarı, JWT) | FR-12, FR-18–FR-21, NFR-09 | Web ekibi |
-| A2 | Kitap silme yerine "yayından kaldırma" | Bölüm 6 | Web ve gamification ekipleri |
-| A3 | Arama ucu için hız sınırı değeri | NFR-11 | Ekip |
-| A4 | Üye olmayanların Google aramasına erişimi (kota) | FR-08 | Ekip |
-| A5 | Web'in veriyi bu API'den almaya geçiş zamanı | IR-06 | Web ekibi |
-| A6 | Google Books kullanım koşulları ve atıf gereklilikleri | NFR-17 | — (kontrol edilecek) |
+| # | Konu | Etkilediği gereksinim | Kimle | Durum |
+|---|---|---|---|---|
+| A1 | FastAPI'de yönetici yetkisinin doğrulanma yöntemi (ortak oturum, servis anahtarı, JWT) | FR-12, FR-18–FR-21, NFR-09 | Web ekibi | Uygulandı: yönetici oturumu ya da servis anahtarı (`docs/10`) |
+| A2 | Kitap silme yerine "yayından kaldırma" | Bölüm 6 | Web ve gamification ekipleri | Kısmen: kullanımdaki kitap silinemez (`409 book_in_use`); yayından kaldırma yok, karar bekliyor |
+| A3 | Arama ucu için hız sınırı değeri | NFR-11 | Ekip | Uygulandı: Google araması için istemci başına 10, toplam 60 istek/dakika; değerler ayarlanabilir |
+| A4 | Üye olmayanların Google aramasına erişimi (kota) | FR-08 | Ekip | Uygulandı: üye olmayanlar da arayabilir, kota A3'teki sınırla korunur |
+| A5 | Web'in veriyi bu API'den almaya geçiş zamanı | IR-06 | Web ekibi | Tamamlandı (`docs/08` Bölüm 4.2) |
+| A6 | Google Books kullanım koşulları ve atıf gereklilikleri | NFR-17 | — | Açık: henüz kontrol edilmedi |
